@@ -6,6 +6,7 @@ import {
   Wifi, WifiOff, X,
 } from 'lucide-react';
 import { LogoMark, Brand } from './Brand';
+import LegalDocuments, { LegalDocumentKind } from './LegalDocuments';
 
 interface LandingPageProps {
   onGetStarted: () => void;
@@ -360,6 +361,7 @@ const NAV_LINKS = [
 const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onRegister }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [activeLegalPage, setActiveLegalPage] = useState<LegalDocumentKind | null>(null);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 24);
@@ -868,6 +870,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onRegister }) =
                   </button>
                 ))}
               </div>
+              <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-cream-100/10 pt-5">
+                <button onClick={() => setActiveLegalPage('mentions')} className="text-sm font-semibold text-cream-100/60 transition-colors hover:text-gold-300">Mentions légales</button>
+                <button onClick={() => setActiveLegalPage('cgu')} className="text-sm font-semibold text-cream-100/60 transition-colors hover:text-gold-300">Conditions générales d’utilisation</button>
+              </div>
             </div>
 
             <div className="flex flex-col items-start gap-4 md:items-end">
@@ -916,6 +922,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onRegister }) =
           </div>
         </div>
       </footer>
+      {activeLegalPage && <LegalDocuments page={activeLegalPage} onChangePage={setActiveLegalPage} onClose={() => setActiveLegalPage(null)} />}
     </div>
   );
 };
