@@ -15,11 +15,13 @@ import EmballagesModule from './components/EmbballagesModule';
 import DepensesModule from './components/DepensesModule';
 import ParametresModule from './components/ParametresModule';
 import ClientsModule from './components/ClientsModule';
+const DocumentsModule = React.lazy(() => import('./components/DocumentsModule'));
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import { User, UserType, UserLot, License } from './types';
 import { checkLicenseExpiration, checkUserLicenseAccess, getUserLots, getLicenses, setReadOnlyMode } from './utils/dataService';
 import { enhancedSyncService } from './utils/enhancedSyncService';
 import { storageService } from './utils/storageService';
+import { documentStorageService } from './utils/documentStorageService';
 import { indexedDBService } from './utils/indexedDBService';
 import { handlePaymentReturn } from './utils/fedapayService';
 import {
@@ -65,8 +67,9 @@ function App() {
   }, []);
 
   useEffect(() => {
-    // Check license status when user logs in
+    // Check license status and expire temporary local document files when user logs in
     if (currentUser) {
+      documentStorageService.startCleanup();
       checkLicenseStatus();
       // Surveillance des échéances de licence (notifications J-7 / J-3 / J-0)
       startLicenseNotificationWatcher(currentUser);
@@ -330,6 +333,8 @@ function App() {
     switch (currentModule) {
       case 'dashboard':
         return <Dashboard user={currentUser} onNavigate={setCurrentModule} />;
+      case 'documents':
+        return <React.Suspense fallback={<div className="min-h-[50vh] p-8 text-center text-stone-600">Chargement du module documents…</div>}><DocumentsModule user={currentUser} /></React.Suspense>;
       case 'achats':
         return <AchatsModule user={currentUser} />;
       case 'ventes':
