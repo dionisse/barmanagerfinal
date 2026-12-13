@@ -872,6 +872,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onRegister }) =
               </div>
               <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-cream-100/10 pt-5">
                 <button onClick={() => setActiveLegalPage('mentions')} className="text-sm font-semibold text-cream-100/60 transition-colors hover:text-gold-300">Mentions légales</button>
+                <button onClick={() => setActiveLegalPage('confidentialite')} className="text-sm font-semibold text-cream-100/60 transition-colors hover:text-gold-300">Politique de confidentialité</button>
                 <button onClick={() => setActiveLegalPage('cgu')} className="text-sm font-semibold text-cream-100/60 transition-colors hover:text-gold-300">Conditions générales d’utilisation</button>
               </div>
             </div>
