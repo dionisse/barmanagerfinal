@@ -3,7 +3,7 @@ import {
   ArrowRight, BadgeCheck, ChartBar as BarChart3, BatteryFull, Bell, Check, Cloud,
   Facebook, FileText, Home, Instagram, Mail, Menu, Package, Package2, Quote, Settings,
   ShieldCheck, ShoppingCart, Signal, Smartphone, Star, TrendingUp, Users, Wallet,
-  Wifi, WifiOff, X,
+  Wifi, X,
 } from 'lucide-react';
 import { LogoMark, Brand } from './Brand';
 import LegalDocuments, { LegalDocumentKind } from './LegalDocuments';

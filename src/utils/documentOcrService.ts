@@ -3,9 +3,9 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import { DocKind } from '../types/document';
 
 GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
-const OCR_WORKER = '/ocr/worker.min.js';
-const OCR_CORE = '/ocr/tesseract-core-lstm.wasm.js';
-const OCR_LANG = '/ocr';
+const OCR_WORKER = `${import.meta.env.BASE_URL}ocr/worker.min.js`;
+const OCR_CORE = `${import.meta.env.BASE_URL}ocr/tesseract-core-lstm.wasm.js`;
+const OCR_LANG = `${import.meta.env.BASE_URL}ocr`;
 const MAX_PDF_PAGES = 10;
 
 export type OcrResult = {
@@ -139,9 +139,18 @@ export async function recognizeDocument(file: File, onProgress?: (percent: numbe
     corePath: OCR_CORE,
     langPath: OCR_LANG,
     gzip: true,
+    workerBlobURL: false,
     logger: message => activeProgress?.(Math.round(message.progress * 100), message.status)
   });
-  const worker = await workerPromise;
+  let worker: Awaited<ReturnType<typeof createWorker>>;
+  try {
+    worker = await workerPromise;
+  } catch (error) {
+    workerPromise = null;
+    activeProgress = undefined;
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Le moteur OCR n’a pas pu démarrer. Vérifiez la connexion et rechargez la page. Détail : ${detail}`);
+  }
   try {
     let text = '';
     let confidenceSum = 0;
@@ -193,6 +202,10 @@ export async function recognizeDocument(file: File, onProgress?: (percent: numbe
       fields: extractFields(text),
       truncated
     };
+  } catch (error) {
+    await worker.terminate().catch(() => undefined);
+    workerPromise = null;
+    throw error;
   } finally {
     activeProgress = undefined;
   }

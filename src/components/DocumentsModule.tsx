@@ -82,6 +82,7 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
   const patchSelected = (patch: Partial<DocumentRecord>) => {
     if (!selected) return;
     const next = { ...selected, ...patch };
+    next.recognizedFields = selected.recognizedFields.filter(key => !Object.keys(patch).includes(key));
     if (selected.status !== 'Validé') {
       const now = Date.now();
       const recent = selected.audit.filter(event => event.action !== 'Modification manuelle des données' || now - new Date(event.at).getTime() > 5000);
@@ -104,6 +105,45 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
   };
   const makeAudit = (action: string) => ({ action, by: user.username, at: new Date().toISOString() });
 
+  const processDocumentOcr = async (record: DocumentRecord, file: File) => {
+    setUploadProgress({ name: record.name, value: 5, label: 'Démarrage du moteur OCR français…' });
+    try {
+      const result = await recognizeDocument(file, (percent, label) => {
+        setUploadProgress({ name: record.name, value: Math.max(5, Math.round(percent)), label });
+      });
+      const updated: DocumentRecord = {
+        ...record,
+        kind: record.ocrText ? record.kind : result.kind,
+        ocrText: result.text,
+        ocrError: '',
+        confidence: result.confidence,
+        recognizedFields: Object.entries(result.fields).filter(([, value]) => Boolean(value)).map(([key]) => key),
+        number: record.recognizedFields.includes('number') || !record.number ? result.fields.number || record.number : record.number,
+        date: record.recognizedFields.includes('date') || !record.date ? result.fields.date || record.date : record.date,
+        subtotal: record.recognizedFields.includes('subtotal') || !record.subtotal ? result.fields.subtotal || record.subtotal : record.subtotal,
+        tax: record.recognizedFields.includes('tax') || !record.tax ? result.fields.tax || record.tax : record.tax,
+        total: record.recognizedFields.includes('total') || !record.total ? result.fields.total || record.total : record.total,
+        currency: record.recognizedFields.includes('currency') || !record.currency ? result.fields.currency || record.currency : record.currency,
+        supplier: record.recognizedFields.includes('supplier') || !record.supplier ? result.fields.supplier || record.supplier : record.supplier,
+        payment: record.recognizedFields.includes('payment') || !record.payment ? result.fields.payment || record.payment : record.payment,
+        paymentTerms: record.recognizedFields.includes('paymentTerms') || !record.paymentTerms ? result.fields.paymentTerms || record.paymentTerms : record.paymentTerms,
+        audit: [...record.audit, makeAudit('Texte reconnu localement par OCR')]
+      };
+      upsertRecord(updated);
+      setNotice(result.truncated
+        ? `Texte reconnu à ${result.confidence}% de confiance. Le PDF dépasse 10 pages : seules les 10 premières ont été analysées. Vérifiez les champs.`
+        : result.text
+          ? `Texte reconnu à ${result.confidence}% de confiance. Vérifiez les champs avant validation.`
+          : 'Le moteur a terminé, mais aucun texte lisible n’a été détecté. Essayez une image plus nette ou complétez les champs manuellement.');
+      setUploadProgress({ name: record.name, value: 100, label: 'Analyse terminée' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Erreur OCR inconnue.';
+      upsertRecord({ ...record, ocrError: message, audit: [...record.audit, makeAudit('Échec de la reconnaissance OCR')] });
+      setNotice(`${record.name} : ${message}`);
+      setUploadProgress({ name: record.name, value: 100, label: 'Import conservé — OCR en échec' });
+    }
+  };
+
   const addFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
     setBusy(true);
@@ -118,7 +158,7 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
           expiresAt: new Date(Date.now() + DOCUMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
           uploader: user.username, kind: detectDocumentKind('', file.name), status: 'À vérifier', supplier: '', number: '',
           date: '', subtotal: '', tax: '', total: '', currency: 'XOF', payment: '', paymentTerms: '',
-          lineItems: [], comments: '', confidence: 0, ocrText: '', recognizedFields: [], audit: [makeAudit('Document ajouté au cache temporaire du navigateur')]
+          lineItems: [], comments: '', confidence: 0, ocrText: '', ocrError: '', recognizedFields: [], audit: [makeAudit('Document ajouté au cache temporaire du navigateur')]
         };
         setUploadProgress({ name: file.name, value: 3, label: 'Archivage temporaire dans ce navigateur…' });
         try {
@@ -126,29 +166,28 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
           upsertRecord(record);
           setSelectedId(id);
           setNotice(`Analyse OCR en cours pour « ${file.name} ». Le fichier sera supprimé automatiquement après ${DOCUMENT_RETENTION_DAYS} jours.`);
-          setUploadProgress({ name: file.name, value: 5, label: 'Chargement du moteur OCR français…' });
-          const result = await recognizeDocument(file, (percent, label) => {
-            setUploadProgress({ name: file.name, value: Math.max(5, Math.round(percent)), label });
-          });
-          const updated: DocumentRecord = {
-            ...record, kind: result.kind, confidence: result.confidence, ocrText: result.text,
-            recognizedFields: Object.entries(result.fields).filter(([, value]) => Boolean(value)).map(([key]) => key),
-            number: result.fields.number || record.number, date: result.fields.date || record.date,
-            subtotal: result.fields.subtotal, tax: result.fields.tax, total: result.fields.total,
-            currency: result.fields.currency, supplier: result.fields.supplier,
-            payment: result.fields.payment, paymentTerms: result.fields.paymentTerms,
-            audit: [...record.audit, makeAudit('Texte reconnu localement par OCR')]
-          };
-          upsertRecord(updated);
-          setNotice(result.truncated
-            ? `Texte reconnu à ${result.confidence}% de confiance. Le PDF dépasse 10 pages : seules les 10 premières ont été analysées. Vérifiez les champs.`
-            : `Texte reconnu à ${result.confidence}% de confiance. Vérifiez les champs avant validation.`);
-          setUploadProgress({ name: file.name, value: 100, label: 'Analyse terminée' });
+          await processDocumentOcr(record, file);
         } catch (error) {
           setNotice(error instanceof Error ? `${file.name} : ${error.message}` : `L’analyse OCR de ${file.name} a échoué.`);
           setUploadProgress({ name: file.name, value: 100, label: 'Import conservé — OCR à compléter manuellement' });
         }
       }
+    } finally {
+      window.setTimeout(() => setUploadProgress(null), 1800);
+      setBusy(false);
+    }
+  };
+
+  const retryOcr = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const blob = await documentStorageService.loadFile(selected.id);
+      if (!blob) throw new Error('Le fichier source n’est plus disponible dans le cache du navigateur.');
+      const file = new File([blob], selected.name, { type: selected.mime });
+      await processDocumentOcr(selected, file);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Impossible de relancer l’OCR.');
     } finally {
       window.setTimeout(() => setUploadProgress(null), 1800);
       setBusy(false);
@@ -211,9 +250,9 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
     </label>;
   };
 
-  return <main className="crm-root min-h-screen bg-[#f7f5f0] px-4 pb-10 pt-5 sm:px-6 lg:px-8">
-    <div className="mx-auto max-w-[1500px]">
-      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+  return <main className={`crm-root ${selected ? 'fixed inset-0 z-[60] h-[100dvh] overflow-hidden bg-[#f7f5f0] p-3 sm:p-5' : 'min-h-screen bg-[#f7f5f0] px-4 pb-10 pt-5 sm:px-6 lg:px-8'}`}>
+    <div className={selected ? 'mx-auto flex h-full w-full max-w-[1600px] min-h-0 flex-col' : 'mx-auto max-w-[1500px]'}>
+      <div className={`mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end ${selected ? 'hidden' : ''}`}>
         <div><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800"><Sparkles className="h-3.5 w-3.5"/> DOCUMENTS & AUTOMATISATION</div>
           <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">Gestion documentaire</h1>
           <p className="mt-2 max-w-2xl text-sm text-stone-500">Centralisez vos justificatifs, contrôlez les informations, puis validez les opérations à enregistrer.</p></div>
@@ -221,7 +260,7 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
         <input ref={inputRef} type="file" multiple accept={accepted} className="hidden" onChange={e => e.target.files && addFiles(e.target.files)} />
       </div>
 
-      <section className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section className={`mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4 ${selected ? 'hidden' : ''}`}>
         {[
           {label:'À vérifier', value:pending, icon:Clock3, tint:'amber'}, {label:'Validés',value:reviewed,icon:BadgeCheck,tint:'emerald'}, {label:'Rejetés',value:rejected,icon:CircleAlert,tint:'rose'},
           {label:'Confiance OCR moyenne',value:averageOcrConfidence,icon:Sparkles,tint:'violet'},
@@ -231,13 +270,13 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
         ].map(card => {const Icon=card.icon; const styles:Record<string,string>={amber:'bg-amber-50 text-amber-700',emerald:'bg-emerald-50 text-emerald-700',rose:'bg-rose-50 text-rose-700',blue:'bg-blue-50 text-blue-700',violet:'bg-violet-50 text-violet-700'}; return <div key={card.label} className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-stone-500">{card.label}</span><span className={`rounded-lg p-2 ${styles[card.tint]}`}><Icon className="h-4 w-4"/></span></div><p className="mt-3 text-xl font-bold text-stone-900">{card.value}</p></div>;})}
       </section>
 
-      {notice && <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 shadow-sm"><span>{notice}</span><button aria-label="Fermer" onClick={() => setNotice('')}><X className="h-4 w-4"/></button></div>}
-      {uploadProgress && <div className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-4"><div className="mb-2 flex justify-between gap-3 text-xs font-semibold text-orange-900"><span className="truncate">{uploadProgress.label} · {uploadProgress.name}</span><span>{uploadProgress.value}%</span></div><div className="h-2 overflow-hidden rounded-full bg-orange-200"><div className="h-full rounded-full bg-orange-600 transition-all" style={{width:`${uploadProgress.value}%`}}/></div></div>}
+      {notice && <div className={`${selected ? 'fixed left-1/2 top-[4.5rem] z-[80] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2' : 'mb-4'} flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 shadow-lg`}><span>{notice}</span><button aria-label="Fermer" onClick={() => setNotice('')}><X className="h-4 w-4"/></button></div>}
+      {uploadProgress && <div className={`${selected ? 'fixed left-1/2 top-3 z-[80] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2' : 'mb-4'} rounded-xl border border-orange-200 bg-orange-50 p-3 shadow-lg`}><div className="mb-2 flex justify-between gap-3 text-xs font-semibold text-orange-900"><span className="truncate">{uploadProgress.label} · {uploadProgress.name}</span><span>{uploadProgress.value}%</span></div><div className="h-2 overflow-hidden rounded-full bg-orange-200"><div className="h-full rounded-full bg-orange-600 transition-all" style={{width:`${uploadProgress.value}%`}}/></div></div>}
 
       {!selected && <section onDragOver={e => e.preventDefault()} onDrop={e => {e.preventDefault(); addFiles(e.dataTransfer.files);}} onClick={() => inputRef.current?.click()} className="mb-6 cursor-pointer rounded-2xl border-2 border-dashed border-stone-300 bg-white px-5 py-8 text-center transition hover:border-orange-400 hover:bg-orange-50/40 sm:py-10"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-700"><UploadCloud className="h-6 w-6"/></div><p className="font-bold text-stone-800">Glissez-déposez vos documents ici</p><p className="mt-1 text-sm text-stone-500">PDF, JPG, JPEG, PNG ou WebP, y compris photos et pages manuscrites · import multiple · 20 Mo maximum par fichier</p></section>}
 
-      <div className={`grid gap-5 ${selected ? 'xl:grid-cols-[minmax(300px,0.86fr)_minmax(440px,1.14fr)]' : 'grid-cols-1'}`}>
-        <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <div className={selected ? 'flex min-h-0 flex-1 flex-col' : 'grid grid-cols-1 gap-5'}>
+        {!selected && <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-stone-900">Documents récents</h2><p className="mt-0.5 text-xs text-stone-500">{documents.length} document{documents.length !== 1 ? 's' : ''} · zone d’attente et archives</p></div>
             <div className="flex gap-2"><div className="relative flex-1 sm:w-44"><Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-400"/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher" className="w-full rounded-lg border border-stone-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-orange-400"/></div><div className="relative"><Filter className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-stone-500"/><select value={filter} onChange={e => setFilter(e.target.value as any)} className="rounded-lg border border-stone-200 bg-white py-2 pl-8 pr-2 text-xs"><option>Tous</option><option>À vérifier</option><option>Validé</option><option>Rejeté</option></select></div></div>
           </div>
@@ -248,16 +287,18 @@ const DocumentsModule: React.FC<{ user: User }> = ({ user }) => {
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${doc.status==='Validé'?'bg-emerald-100 text-emerald-800':doc.status==='Rejeté'?'bg-rose-100 text-rose-800':'bg-amber-100 text-amber-800'}`}>{doc.status}</span>
             </button>)}
           </div>}
-        </section>
+        </section>}
 
-        {selected && <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between gap-2 border-b border-stone-100 p-4"><div className="flex min-w-0 items-center gap-2"><button onClick={() => setSelectedId(null)} className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 xl:hidden" aria-label="Retour"><ArrowLeft className="h-4 w-4"/></button><div className="min-w-0"><h2 className="truncate font-bold text-stone-900">Contrôle du document</h2><p className="truncate text-xs text-stone-500">ID {selected.id.slice(0,13)}… · importé par {selected.uploader}</p></div></div><button onClick={() => deleteDocument(selected)} className="rounded-lg p-2 text-stone-400 hover:bg-rose-50 hover:text-rose-600" title="Supprimer"><Trash2 className="h-4 w-4"/></button></div>
-          <div className="grid lg:grid-cols-[1fr_1fr]">
-            <div className="border-b border-stone-100 bg-[#f2f0eb] p-3 lg:border-b-0 lg:border-r"><div className="mb-3 flex items-center justify-between gap-2"><div className="min-w-0 truncate text-xs font-semibold text-stone-600">{selected.name}</div><div className="flex shrink-0 items-center gap-1"><button onClick={() => setZoom(z=>Math.max(.6,z-.2))} className="rounded-md bg-white p-1.5 text-stone-600 shadow-sm" title="Dézoomer"><ZoomOut className="h-4 w-4"/></button><span className="w-9 text-center text-[10px] text-stone-500">{Math.round(zoom*100)}%</span><button onClick={() => setZoom(z=>Math.min(2,z+.2))} className="rounded-md bg-white p-1.5 text-stone-600 shadow-sm" title="Zoomer"><ZoomIn className="h-4 w-4"/></button><button onClick={() => setRotation(r=>r+90)} className="rounded-md bg-white p-1.5 text-stone-600 shadow-sm" title="Rotation"><RotateCw className="h-4 w-4"/></button></div></div>
-              <div className="flex h-[360px] items-center justify-center overflow-auto rounded-xl border border-stone-200 bg-white sm:h-[470px]">{fileUrl ? selected.mime === 'application/pdf' ? <iframe title={`Aperçu ${selected.name}`} src={fileUrl} className="h-full w-full"/> : <img src={fileUrl} alt={`Aperçu ${selected.name}`} className="max-h-full max-w-full object-contain transition-transform" style={{transform:`scale(${zoom}) rotate(${rotation}deg)`}}/> : <div className="px-5 text-center text-sm text-stone-500"><FileText className="mx-auto mb-2 h-8 w-8 text-stone-300"/>Aperçu indisponible pour ce document.</div>}</div>
+        {selected && <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-stone-100 p-4"><div className="flex min-w-0 items-center gap-2"><button onClick={() => setSelectedId(null)} className="rounded-lg p-2 text-stone-500 hover:bg-stone-100" aria-label="Retour à la liste des documents" title="Retour à la liste"><ArrowLeft className="h-4 w-4"/></button><div className="min-w-0"><h2 className="truncate font-bold text-stone-900">Contrôle du document</h2><p className="truncate text-xs text-stone-500">ID {selected.id.slice(0,13)}… · importé par {selected.uploader}</p></div></div><button onClick={() => deleteDocument(selected)} className="rounded-lg p-2 text-stone-400 hover:bg-rose-50 hover:text-rose-600" title="Supprimer"><Trash2 className="h-4 w-4"/></button></div>
+          <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(180px,38dvh)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1">
+            <div className="flex min-h-0 flex-col border-b border-stone-100 bg-[#f2f0eb] p-3 lg:border-b-0 lg:border-r"><div className="mb-3 flex shrink-0 items-center justify-between gap-2"><div className="min-w-0 truncate text-xs font-semibold text-stone-600">{selected.name}</div><div className="flex shrink-0 items-center gap-1"><button onClick={() => setZoom(z=>Math.max(.6,z-.2))} className="rounded-md bg-white p-1.5 text-stone-600 shadow-sm" title="Dézoomer"><ZoomOut className="h-4 w-4"/></button><span className="w-9 text-center text-[10px] text-stone-500">{Math.round(zoom*100)}%</span><button onClick={() => setZoom(z=>Math.min(2,z+.2))} className="rounded-md bg-white p-1.5 text-stone-600 shadow-sm" title="Zoomer"><ZoomIn className="h-4 w-4"/></button><button onClick={() => setRotation(r=>r+90)} className="rounded-md bg-white p-1.5 text-stone-600 shadow-sm" title="Rotation"><RotateCw className="h-4 w-4"/></button></div></div>
+              <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-stone-200 bg-white">{fileUrl ? selected.mime === 'application/pdf' ? <iframe title={`Aperçu ${selected.name}`} src={fileUrl} className="h-full w-full"/> : <img src={fileUrl} alt={`Aperçu ${selected.name}`} className="max-h-full max-w-full object-contain transition-transform" style={{transform:`scale(${zoom}) rotate(${rotation}deg)`}}/> : <div className="px-5 text-center text-sm text-stone-500"><FileText className="mx-auto mb-2 h-8 w-8 text-stone-300"/>Aperçu indisponible pour ce document.</div>}</div>
               <div className="mt-3 flex items-center justify-between text-[11px] text-stone-500"><span>{(selected.size/1024/1024).toFixed(2)} Mo · {selected.mime.split('/')[1]?.toUpperCase()}</span>{fileUrl && <a href={fileUrl} download={selected.name} className="inline-flex items-center gap-1 font-semibold text-orange-800"><ArrowDownToLine className="h-3.5 w-3.5"/> Télécharger</a>}</div>
             </div>
-            <div className="max-h-[650px] overflow-y-auto p-4 sm:p-5">
+            <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
+              {selected.ocrError && <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3"><div><p className="text-xs font-bold text-rose-900">La reconnaissance OCR a échoué</p><p className="mt-1 break-words text-[11px] text-rose-800">{selected.ocrError}</p></div><button onClick={retryOcr} disabled={busy} className="shrink-0 rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Relancer</button></div>}
+              {!selected.ocrError && !selected.ocrText && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-[11px] text-amber-900">Aucun texte OCR disponible. Contrôlez la netteté du fichier ou relancez l’analyse.</p><button onClick={retryOcr} disabled={busy} className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 disabled:opacity-50">Relancer OCR</button></div>}
               <div className="mb-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"/><div><p className="text-xs font-bold text-emerald-900">OCR français exécuté sur cet appareil</p><p className="mt-1 text-[11px] leading-relaxed text-emerald-800">Tesseract open source analyse les PDF et les images dans votre navigateur, avec deux traitements d’image pour améliorer les notes manuscrites. Rien n’est envoyé à un service externe. L’écriture cursive, floue ou peu contrastée peut rester difficile à lire : vérifiez le texte et les champs.</p></div></div>
               <div className="mb-4 flex items-center justify-between rounded-xl bg-stone-50 px-3 py-2.5"><div className="flex items-center gap-2 text-xs font-semibold text-stone-700"><ShieldCheck className="h-4 w-4 text-stone-500"/>Confiance OCR moyenne</div><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${selected.confidence >= 80 ? 'bg-emerald-100 text-emerald-800' : selected.confidence >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>{selected.ocrText ? `${selected.confidence}% · ${selected.confidence >= 80 ? 'élevée' : selected.confidence >= 50 ? 'à vérifier' : 'faible'}` : 'En attente'}</span></div>
               {selected.ocrText && <details className="mb-4 rounded-xl border border-stone-200 bg-white p-3"><summary className="cursor-pointer text-xs font-semibold text-stone-700">Voir le texte intégral reconnu</summary><pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-stone-600">{selected.ocrText}</pre></details>}
