@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errorUtils';
 import { Product, Purchase, Sale, DashboardStats, MultiPurchase, Packaging, PackagingPurchase, Expense, License, InventoryRecord, Settings, UserLot, StockSalesCalculation, Versement, Client, Supplier } from '../types';
 import { supabaseService } from './supabaseService';
 import { indexedDBService } from './indexedDBService';
@@ -519,7 +520,7 @@ export const checkUserLicenseAccess = async (username: string): Promise<{ hasAcc
         }
       } catch (error) {
         console.warn('❌ Vérification cloud échouée pour:', username, error);
-        return { hasAccess: false, message: error.message };
+        return { hasAccess: false, message: getErrorMessage(error) };
       }
     }
     
@@ -560,7 +561,7 @@ export const checkUserLicenseAccess = async (username: string): Promise<{ hasAcc
     };
   } catch (error) {
     console.error('Erreur lors de la vérification de licence:', error);
-    return { hasAccess: false, message: error.message };
+    return { hasAccess: false, message: getErrorMessage(error) };
   }
 };
 
@@ -679,7 +680,7 @@ export const authenticateUser = async (username: string, password: string, userT
     console.error('Erreur lors de l\'authentification:', error);
     return {
       success: false,
-      message: `Erreur d'authentification: ${error.message}`
+      message: `Erreur d'authentification: ${getErrorMessage(error)}`
     };
   }
 };
@@ -1002,7 +1003,7 @@ export const recalculateStockFromPurchases = async (): Promise<{ success: boolea
     console.error('[RECALCUL STOCK] Erreur lors du recalcul:', error);
     return {
       success: false,
-      message: `Erreur lors du recalcul du stock: ${error instanceof Error ? error.message : 'Erreur inconnue'}`
+      message: `Erreur lors du recalcul du stock: ${error instanceof Error ? getErrorMessage(error) : 'Erreur inconnue'}`
     };
   }
 };

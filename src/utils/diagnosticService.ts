@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errorUtils';
 export class DiagnosticService {
   private baseUrl: string;
 
@@ -35,19 +36,19 @@ export class DiagnosticService {
       localStorage.removeItem(testKey);
       return { available: true };
     } catch (error) {
-      return { available: false, error: error.message };
+      return { available: false, error: getErrorMessage(error) };
     }
   }
 
   private async testConnectivity() {
     try {
-      const response = await fetch('https://www.google.com/favicon.ico', { 
+      await fetch('https://www.google.com/favicon.ico', {
         mode: 'no-cors',
         cache: 'no-cache'
       });
       return { internet: true };
     } catch (error) {
-      return { internet: false, error: error.message };
+      return { internet: false, error: getErrorMessage(error) };
     }
   }
 
@@ -71,7 +72,7 @@ export class DiagnosticService {
       tests.push({
         function: 'debug',
         status: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       });
     }
 
@@ -93,7 +94,7 @@ export class DiagnosticService {
       tests.push({
         function: 'auth',
         status: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       });
     }
 
@@ -115,7 +116,7 @@ export class DiagnosticService {
       tests.push({
         function: 'data',
         status: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       });
     }
 
@@ -136,7 +137,7 @@ export class DiagnosticService {
     } catch (error) {
       return {
         connection: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       };
     }
   }
@@ -162,7 +163,7 @@ export class DiagnosticService {
     } catch (error) {
       return {
         status: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       };
     }
   }
@@ -182,7 +183,7 @@ export class DiagnosticService {
     } catch (error) {
       return {
         status: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       };
     }
   }

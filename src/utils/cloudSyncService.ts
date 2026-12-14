@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errorUtils';
 import { supabaseService } from './supabaseService';
 
 export interface SyncResult {
@@ -22,7 +23,7 @@ export interface UserData {
 
 export class CloudSyncService {
   private syncInterval: number = 2 * 60 * 1000; // 2 minutes
-  private intervalId: NodeJS.Timeout | null = null;
+  private intervalId: ReturnType<typeof setInterval> | null = null;
   private currentUserId: string | null = null; // This is user_lot_id for isolation
   private isOnline: boolean = navigator.onLine;
   private pendingSync: boolean = false;
@@ -135,7 +136,7 @@ export class CloudSyncService {
       this.logDebug('❌ Erreur de synchronisation:', error);
       return {
         success: false,
-        message: `Erreur: ${error.message}`,
+        message: `Erreur: ${getErrorMessage(error)}`,
         timestamp: new Date().toISOString()
       };
     } finally {
@@ -162,7 +163,7 @@ export class CloudSyncService {
           dataCount: Object.keys(localData).length
         };
       } catch (error) {
-        this.logDebug(`Tentative ${attempt + 1}/${this.retryCount} échouée:`, error.message);
+        this.logDebug(`Tentative ${attempt + 1}/${this.retryCount} échouée:`, getErrorMessage(error));
         lastError = error;
         
         if (attempt < this.retryCount - 1) {
@@ -174,7 +175,7 @@ export class CloudSyncService {
     
     return {
       success: false,
-      message: `Erreur upload après ${this.retryCount} tentatives: ${lastError.message}`,
+      message: `Erreur upload après ${this.retryCount} tentatives: ${getErrorMessage(lastError)}`,
       timestamp: new Date().toISOString()
     };
   }
@@ -218,7 +219,7 @@ export class CloudSyncService {
           timestamp: new Date().toISOString()
         };
       } catch (error) {
-        this.logDebug(`Tentative de téléchargement ${attempt + 1}/${this.retryCount} échouée:`, error.message);
+        this.logDebug(`Tentative de téléchargement ${attempt + 1}/${this.retryCount} échouée:`, getErrorMessage(error));
         lastError = error;
         
         if (attempt < this.retryCount - 1) {
@@ -230,7 +231,7 @@ export class CloudSyncService {
     
     return {
       success: false,
-      message: `Erreur download après ${this.retryCount} tentatives: ${lastError.message}`,
+      message: `Erreur download après ${this.retryCount} tentatives: ${getErrorMessage(lastError)}`,
       timestamp: new Date().toISOString()
     };
   }
@@ -352,10 +353,10 @@ export class CloudSyncService {
         timestamp: new Date().toISOString()
       };
     } catch (error) {
-      this.logDebug(`Erreur lors du téléchargement forcé:`, error.message);
+      this.logDebug(`Erreur lors du téléchargement forcé:`, getErrorMessage(error));
       return {
         success: false,
-        message: `Erreur lors de la récupération: ${error.message}`,
+        message: `Erreur lors de la récupération: ${getErrorMessage(error)}`,
         timestamp: new Date().toISOString()
       };
     }

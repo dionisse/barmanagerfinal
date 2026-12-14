@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Activity, AlertTriangle, CheckCircle, XCircle, RefreshCw, Database, Wifi, Server, Flame, FileText, Package } from 'lucide-react';
+import { getErrorMessage } from '../utils/errorUtils';
+import React, { useState } from 'react';
+import { Activity, AlertTriangle, CheckCircle, XCircle, RefreshCw, Database, Wifi, Server, Package } from 'lucide-react';
 import { supabaseService } from '../utils/supabaseService';
 import { indexedDBService } from '../utils/indexedDBService';
 import { enhancedSyncService } from '../utils/enhancedSyncService';
@@ -79,7 +80,7 @@ const DiagnosticPanel: React.FC = () => {
       } catch (connectionError) {
         setAuthTest({
           status: 'error',
-          error: `Erreur de connexion Supabase: ${connectionError.message}`
+          error: `Erreur de connexion Supabase: ${getErrorMessage(connectionError)}`
         });
         return;
       }
@@ -97,7 +98,7 @@ const DiagnosticPanel: React.FC = () => {
       console.error('Erreur lors du test d\'authentification:', error);
       setAuthTest({
         status: 'error',
-        error: error.message
+        error: getErrorMessage(error)
       });
     } finally {
       setLoading(false);
@@ -116,7 +117,7 @@ const DiagnosticPanel: React.FC = () => {
       }
       
       // Récupérer les statistiques de stockage
-      const stats = {
+      const stats: { available: boolean; stores: { name: string; count: number }[]; totalItems: number } = {
         available: true,
         stores: [],
         totalItems: 0
@@ -132,7 +133,7 @@ const DiagnosticPanel: React.FC = () => {
       console.error('Erreur lors de la récupération des statistiques IndexedDB:', error);
       return {
         available: false,
-        error: error.message
+        error: getErrorMessage(error)
       };
     }
   };
@@ -144,7 +145,7 @@ const DiagnosticPanel: React.FC = () => {
       localStorage.removeItem(testKey);
       return { available: true };
     } catch (error) {
-      return { available: false, error: error.message };
+      return { available: false, error: getErrorMessage(error) };
     }
   };
 
@@ -157,7 +158,7 @@ const DiagnosticPanel: React.FC = () => {
       console.error('Erreur lors de la récupération des statistiques de stockage:', error);
       setStorageStats({
         available: false,
-        error: error.message
+        error: getErrorMessage(error)
       });
     } finally {
       setLoading(false);
@@ -194,7 +195,7 @@ const DiagnosticPanel: React.FC = () => {
       }
     } catch (error) {
       console.error('Erreur lors de la synchronisation forcée:', error);
-      alert(`Erreur de synchronisation: ${error.message}`);
+      alert(`Erreur de synchronisation: ${getErrorMessage(error)}`);
     } finally {
       setLoading(false);
     }
@@ -320,10 +321,10 @@ const DiagnosticPanel: React.FC = () => {
       console.error('Erreur lors du recalcul du stock:', error);
       setStockRecalcResult({
         status: 'error',
-        message: `Erreur: ${error.message}`,
+        message: `Erreur: ${getErrorMessage(error)}`,
         report: []
       });
-      alert(`Erreur lors du recalcul: ${error.message}`);
+      alert(`Erreur lors du recalcul: ${getErrorMessage(error)}`);
     } finally {
       setLoading(false);
     }

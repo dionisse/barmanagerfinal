@@ -4,7 +4,6 @@
  */
 import React, { useState, useEffect } from 'react';
 import { X, MessageCircle, Mail, ShieldCheck, Loader2, RefreshCw, ExternalLink } from 'lucide-react';
-import { getWhatsappLink } from '../utils/whatsappService';
 
 interface WhatsappVerificationModalProps {
   identifier: string; // email ou numéro WhatsApp
@@ -17,7 +16,6 @@ interface WhatsappVerificationModalProps {
 
 const WhatsappVerificationModal: React.FC<WhatsappVerificationModalProps> = ({
   identifier,
-  type,
   verificationId,
   onVerified,
   onClose,

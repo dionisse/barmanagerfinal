@@ -1,5 +1,6 @@
+import { getErrorMessage } from '../utils/errorUtils';
 import React, { useState, useEffect } from 'react';
-import { Cloud, CloudOff, RefreshCw, Wifi, WifiOff, CheckCircle, AlertTriangle, Clock } from 'lucide-react';
+import { CloudOff, RefreshCw, Wifi, WifiOff, CheckCircle, AlertTriangle, Clock } from 'lucide-react';
 import { enhancedSyncService } from '../utils/enhancedSyncService';
 import { supabaseService } from '../utils/supabaseService';
 
@@ -72,7 +73,7 @@ const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ user }) => {
       }
     } catch (error) {
       console.error('Erreur lors de la synchronisation manuelle:', error);
-      alert(`Erreur de synchronisation: ${error.message}`);
+      alert(`Erreur de synchronisation: ${getErrorMessage(error)}`);
     } finally {
       setSyncing(false);
     }

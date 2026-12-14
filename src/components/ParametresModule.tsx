@@ -4,7 +4,6 @@ import { Settings as SettingsIcon, Building, FileText, Bell, Database, Save, Pac
 import { getSettings, updateSettings, defaultSettings } from '../utils/dataService';
 import PackageInfo from './PackageInfo';
 import DiagnosticPanel from './DiagnosticPanel';
-import { packageManager } from '../utils/packageManager';
 import { supabase } from '../utils/supabaseService';
 import {
   getFedapayConfig,
@@ -49,7 +48,7 @@ const ParametresModule: React.FC<ParametresModuleProps> = ({ user }) => {
 
   useEffect(() => {
     getFedapayConfig().then((cfg) => {
-      if (cfg) setFedapayCfg({ mode: 'sandbox', secretKey: '', publicKey: '', edgeFunctionUrl: '', ...cfg });
+      if (cfg) setFedapayCfg(cfg);
       setFedapayLoaded(true);
     });
   }, []);
@@ -176,13 +175,6 @@ const ParametresModule: React.FC<ParametresModuleProps> = ({ user }) => {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleInputChange = (field: string, value: any) => {
-    setSettings(prev => ({
-      ...prev,
-      [field]: value
-    }));
   };
 
   const handleNestedInputChange = (parent: string, field: string, value: any) => {

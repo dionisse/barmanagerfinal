@@ -10,7 +10,7 @@ interface DepensesModuleProps {
 type SortField = 'date' | 'montant' | 'description' | 'categorie';
 type SortOrder = 'asc' | 'desc';
 
-const DepensesModule: React.FC<DepensesModuleProps> = ({ user }) => {
+const DepensesModule: React.FC<DepensesModuleProps> = ({ user: _user }) => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [versements, setVersements] = useState<Versement[]>([]);
   const [showForm, setShowForm] = useState(false);

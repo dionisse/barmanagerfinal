@@ -1,4 +1,4 @@
-import { openDB, DBSchema, IDBPDatabase } from 'idb';
+import { openDB, DBSchema, IDBPDatabase, StoreNames, StoreValue } from 'idb';
 
 interface GobexDB extends DBSchema {
   products: {
@@ -48,6 +48,7 @@ interface GobexDB extends DBSchema {
   sync_metadata: {
     key: string;
     value: {
+      key: string;
       lastSync: string;
       userId: string;
       status: 'success' | 'error' | 'pending';
@@ -312,7 +313,7 @@ export class IndexedDBService {
   }
 
   // Méthode générique pour ajouter ou mettre à jour des données
-  async saveData<T extends { id: string } | { key: string }>(storeName: keyof GobexDB, data: T): Promise<void> {
+  async saveData<K extends StoreNames<GobexDB>>(storeName: K, data: StoreValue<GobexDB, K>): Promise<void> {
     if (!this.db) {
       await this.initDB();
       if (!this.db) {
@@ -333,7 +334,7 @@ export class IndexedDBService {
   }
 
   // Méthode générique pour récupérer toutes les données d'un store
-  async getAllData<T>(storeName: keyof GobexDB): Promise<T[]> {
+  async getAllData<T = unknown, K extends StoreNames<GobexDB> = StoreNames<GobexDB>>(storeName: K): Promise<T[]> {
     if (!this.db) {
       await this.initDB();
       if (!this.db) {
@@ -352,7 +353,7 @@ export class IndexedDBService {
   }
 
   // Méthode générique pour récupérer un élément par ID
-  async getDataById<T>(storeName: keyof GobexDB, id: string): Promise<T | undefined> {
+  async getDataById<T = unknown, K extends StoreNames<GobexDB> = StoreNames<GobexDB>>(storeName: K, id: string): Promise<T | undefined> {
     if (!this.db) {
       await this.initDB();
       if (!this.db) {
@@ -363,7 +364,7 @@ export class IndexedDBService {
     try {
       const tx = this.db.transaction(storeName, 'readonly');
       const data = await tx.store.get(id);
-      return data as T;
+      return data as T | undefined;
     } catch (error) {
       console.error(`Erreur lors de la récupération de l'ID ${id} depuis ${storeName}:`, error);
       throw error;
@@ -371,7 +372,7 @@ export class IndexedDBService {
   }
 
   // Méthode générique pour supprimer un élément par ID
-  async deleteData(storeName: keyof GobexDB, id: string): Promise<void> {
+  async deleteData<K extends StoreNames<GobexDB>>(storeName: K, id: string): Promise<void> {
     if (!this.db) {
       await this.initDB();
       if (!this.db) {
@@ -443,17 +444,17 @@ export class IndexedDBService {
 
       // Liste des clés à migrer
       const keysToMigrate = [
-        { localKey: 'gobex_products', store: 'products' as keyof GobexDB },
-        { localKey: 'gobex_sales', store: 'sales' as keyof GobexDB },
-        { localKey: 'gobex_purchases', store: 'purchases' as keyof GobexDB },
-        { localKey: 'gobex_multi_purchases', store: 'multi_purchases' as keyof GobexDB },
-        { localKey: 'gobex_packaging', store: 'packaging' as keyof GobexDB },
-        { localKey: 'gobex_packaging_purchases', store: 'packaging_purchases' as keyof GobexDB },
-        { localKey: 'gobex_expenses', store: 'expenses' as keyof GobexDB },
-        { localKey: 'gobex_inventory_records', store: 'inventory_records' as keyof GobexDB },
-        { localKey: 'gobex_user_lots', store: 'user_lots' as keyof GobexDB },
-        { localKey: 'gobex_licenses', store: 'licenses' as keyof GobexDB },
-        { localKey: 'gobex_users', store: 'users' as keyof GobexDB }
+        { localKey: 'gobex_products', store: 'products' as StoreNames<GobexDB> },
+        { localKey: 'gobex_sales', store: 'sales' as StoreNames<GobexDB> },
+        { localKey: 'gobex_purchases', store: 'purchases' as StoreNames<GobexDB> },
+        { localKey: 'gobex_multi_purchases', store: 'multi_purchases' as StoreNames<GobexDB> },
+        { localKey: 'gobex_packaging', store: 'packaging' as StoreNames<GobexDB> },
+        { localKey: 'gobex_packaging_purchases', store: 'packaging_purchases' as StoreNames<GobexDB> },
+        { localKey: 'gobex_expenses', store: 'expenses' as StoreNames<GobexDB> },
+        { localKey: 'gobex_inventory_records', store: 'inventory_records' as StoreNames<GobexDB> },
+        { localKey: 'gobex_user_lots', store: 'user_lots' as StoreNames<GobexDB> },
+        { localKey: 'gobex_licenses', store: 'licenses' as StoreNames<GobexDB> },
+        { localKey: 'gobex_users', store: 'users' as StoreNames<GobexDB> }
       ];
 
       for (const { localKey, store } of keysToMigrate) {
@@ -535,7 +536,7 @@ export class IndexedDBService {
       data.users = await this.getAllData('users');
 
       // Récupérer les paramètres
-      const settings = await this.getDataById('settings', 'app_settings');
+      const settings = await this.getDataById<{ value?: unknown; key: string }>('settings', 'app_settings');
       data.settings = settings?.value || {}; // Utiliser un objet vide si settings est undefined
 
       this.logDebug('Collecte terminée:', {
@@ -723,15 +724,15 @@ export class IndexedDBService {
     }
     
     try {
-      const stores = [
+      const stores: StoreNames<GobexDB>[] = [
         'products', 'sales', 'purchases', 'multi_purchases',
         'packaging', 'packaging_purchases', 'expenses',
         'inventory_records', 'user_lots', 'licenses', 'users', 'versements'
       ];
       
       for (const store of stores) {
-        const tx = this.db.transaction(store as keyof GobexDB, 'readwrite');
-        await tx.objectStore(store as keyof GobexDB).clear();
+        const tx = this.db.transaction(store, 'readwrite');
+        await tx.objectStore(store).clear();
         await tx.done;
       }
       
@@ -770,20 +771,20 @@ export class IndexedDBService {
     }
     
     try {
-      const stores = [
+      const stores: StoreNames<GobexDB>[] = [
         'products', 'sales', 'purchases', 'multi_purchases',
         'packaging', 'packaging_purchases', 'expenses',
         'inventory_records', 'user_lots', 'licenses', 'users', 'versements'
       ];
       
-      const stats = {
+      const stats: { stores: { name: string; count: number }[]; totalItems: number } = {
         stores: [],
         totalItems: 0
       };
       
       for (const store of stores) {
-        const tx = this.db.transaction(store as keyof GobexDB, 'readonly');
-        const count = await tx.objectStore(store as keyof GobexDB).count();
+        const tx = this.db.transaction(store, 'readonly');
+        const count = await tx.objectStore(store).count();
         stats.stores.push({ name: store, count });
         stats.totalItems += count;
         await tx.done;

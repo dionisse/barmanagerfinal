@@ -13,7 +13,7 @@
  * ============================================================================
  */
 import { supabase } from './supabaseService';
-import { getWhatsappLink, cleanPhoneForWaMe } from './whatsappService';
+import { getWhatsappLink } from './whatsappService';
 
 const NOTIFICATION_LOG_KEY = 'ahandjo_notification_log';
 const NOTIFICATION_MODE_KEY = 'ahandjo_notification_mode'; // email_only | email_whatsapp

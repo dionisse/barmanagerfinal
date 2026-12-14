@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, Sale, Product, Expense, Versement } from '../types';
 import { TrendingUp, Package, DollarSign, Percent, ArrowUp, ArrowDown, Calendar, TriangleAlert as AlertTriangle, ChartBar as BarChart3, Wallet, Download, ShoppingCart, CreditCard, BellRing, Users } from 'lucide-react';
-import { getDashboardStats, getSales, getProducts, getExpenses, getVersements, getSettings } from '../utils/dataService';
+import { getDashboardStats, getSales, getProducts, getExpenses, getVersements } from '../utils/dataService';
 import { generateDailyClosingPDF } from '../utils/pdfService';
 import LicenseCheckoutModal from './LicenseCheckoutModal';
 import { computeLicenseStatus, milestoneLabel } from '../utils/licenseService';

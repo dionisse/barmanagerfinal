@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errorUtils';
 import { supabaseService } from './supabaseService';
 import { indexedDBService } from './indexedDBService';
 
@@ -11,7 +12,7 @@ export interface SyncResult {
 
 export class EnhancedSyncService {
   private syncInterval: number = 2 * 60 * 1000; // 2 minutes
-  private intervalId: NodeJS.Timeout | null = null;
+  private intervalId: ReturnType<typeof setInterval> | null = null;
   private currentUserId: string | null = null;
   private isOnline: boolean = navigator.onLine;
   private pendingSync: boolean = false;
@@ -117,7 +118,7 @@ export class EnhancedSyncService {
       console.error('[SYNC] Erreur lors de l\'upload:', error);
       return {
         success: false,
-        message: `Erreur: ${error.message}`,
+        message: `Erreur: ${getErrorMessage(error)}`,
         timestamp: new Date().toISOString()
       };
     }
@@ -195,13 +196,13 @@ export class EnhancedSyncService {
         lastSync: new Date().toISOString(),
         userId: this.currentUserId,
         status: 'error',
-        message: error.message
+        message: getErrorMessage(error)
       });
       
       this.logDebug('❌ Erreur de synchronisation:', error);
       return {
         success: false,
-        message: `Erreur: ${error.message}`,
+        message: `Erreur: ${getErrorMessage(error)}`,
         timestamp: new Date().toISOString()
       };
     } finally {
@@ -262,7 +263,7 @@ export class EnhancedSyncService {
           dataCount: Object.keys(localData).length
         };
       } catch (error) {
-        this.logDebug(`Tentative ${attempt + 1}/${this.retryCount} échouée:`, error.message);
+        this.logDebug(`Tentative ${attempt + 1}/${this.retryCount} échouée:`, getErrorMessage(error));
         lastError = error;
         
         if (attempt < this.retryCount - 1) {
@@ -284,7 +285,7 @@ export class EnhancedSyncService {
     
     return {
       success: false,
-      message: `Erreur upload après ${this.retryCount} tentatives: ${lastError.message}`,
+      message: `Erreur upload après ${this.retryCount} tentatives: ${getErrorMessage(lastError)}`,
       timestamp: new Date().toISOString()
     };
   }
@@ -355,7 +356,7 @@ export class EnhancedSyncService {
           timestamp: new Date().toISOString()
         };
       } catch (error) {
-        this.logDebug(`Tentative de téléchargement ${attempt + 1}/${this.retryCount} échouée:`, error.message);
+        this.logDebug(`Tentative de téléchargement ${attempt + 1}/${this.retryCount} échouée:`, getErrorMessage(error));
         lastError = error;
         
         if (attempt < this.retryCount - 1) {
@@ -377,7 +378,7 @@ export class EnhancedSyncService {
     
     return {
       success: false,
-      message: `Erreur download après ${this.retryCount} tentatives: ${lastError.message}`,
+      message: `Erreur download après ${this.retryCount} tentatives: ${getErrorMessage(lastError)}`,
       timestamp: new Date().toISOString()
     };
   }
@@ -503,10 +504,10 @@ export class EnhancedSyncService {
         timestamp: new Date().toISOString()
       };
     } catch (error) {
-      this.logDebug(`❌ Erreur lors de la synchronisation:`, error.message);
+      this.logDebug(`❌ Erreur lors de la synchronisation:`, getErrorMessage(error));
       return {
         success: false,
-        message: `Erreur lors de la synchronisation: ${error.message}`,
+        message: `Erreur lors de la synchronisation: ${getErrorMessage(error)}`,
         timestamp: new Date().toISOString()
       };
     }
@@ -581,10 +582,10 @@ export class EnhancedSyncService {
         timestamp: new Date().toISOString()
       };
     } catch (error) {
-      this.logDebug(`❌ Erreur lors de l'upload vers le cloud:`, error.message);
+      this.logDebug(`❌ Erreur lors de l'upload vers le cloud:`, getErrorMessage(error));
       return {
         success: false,
-        message: `Erreur upload: ${error.message}`,
+        message: `Erreur upload: ${getErrorMessage(error)}`,
         timestamp: new Date().toISOString()
       };
     }

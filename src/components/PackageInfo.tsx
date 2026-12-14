@@ -1,10 +1,11 @@
+import { getErrorMessage } from '../utils/errorUtils';
 import React, { useState, useEffect } from 'react';
 import { packageManager } from '../utils/packageManager';
 import { indexedDBService } from '../utils/indexedDBService';
 import { Download, Upload, Info, Package, HardDrive, Trash2, AlertTriangle, Save, CheckCircle, Database } from 'lucide-react';
 
 const PackageInfo: React.FC = () => {
-  const [packageInfo, setPackageInfo] = useState(packageManager.getPackageInfo());
+  const [packageInfo] = useState(packageManager.getPackageInfo());
   const [storageInfo, setStorageInfo] = useState<any>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [backupStatus, setBackupStatus] = useState<'idle' | 'creating' | 'success' | 'error'>('idle');
@@ -117,12 +118,12 @@ const PackageInfo: React.FC = () => {
           setTimeout(() => window.location.reload(), 1000);
         }).catch(error => {
           console.error('Erreur lors de la suppression des données:', error);
-          alert(`Erreur lors de la suppression des données: ${error.message}`);
+          alert(`Erreur lors de la suppression des données: ${getErrorMessage(error)}`);
         });
       }
     } catch (error) {
       console.error('Erreur lors de la suppression des données:', error);
-      alert(`Erreur lors de la suppression des données: ${error.message}`);
+      alert(`Erreur lors de la suppression des données: ${getErrorMessage(error)}`);
     }
     setShowClearConfirm(false);
   };

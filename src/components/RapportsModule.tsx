@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { User } from '../types';
-import { ChartBar as BarChart3, TrendingUp, DollarSign, Download, Calendar, Percent } from 'lucide-react';
+import { User, Product } from '../types';
+import { ChartBar as BarChart3, TrendingUp, Download, Calendar, Percent } from 'lucide-react';
 import { getSales, getPurchases, getProducts, getMultiPurchases, getExpenses } from '../utils/dataService';
 
 interface RapportsModuleProps {
   user: User;
 }
 
-const RapportsModule: React.FC<RapportsModuleProps> = ({ user }) => {
+const RapportsModule: React.FC<RapportsModuleProps> = ({ user: _user }) => {
   const [reportData, setReportData] = useState({
     totalVentes: 0,
     totalAchats: 0,
@@ -16,9 +16,9 @@ const RapportsModule: React.FC<RapportsModuleProps> = ({ user }) => {
     margeBrute: 0,
     margeNette: 0,
     roi: 0,
-    ventesParJour: [],
-    topProduits: [],
-    alertesStock: []
+    ventesParJour: [] as { date: string; total: number }[],
+    topProduits: [] as { nom: string; quantite: number; revenus: number; coutVentes: number; margeProduit: number; margePourcentage: number }[],
+    alertesStock: [] as Product[]
   });
 
   const [dateRange, setDateRange] = useState({

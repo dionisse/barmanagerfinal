@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { User, Sale, Product, StockSalesCalculation } from '../types';
-import { Plus, Search, Filter, Receipt, TrendingUp, Trash2, FileText, ShoppingCart, CreditCard as Edit, TriangleAlert as AlertTriangle, CircleCheck as CheckCircle, Circle as XCircle, Calculator, Download } from 'lucide-react';
+import { Plus, Search, Filter, Receipt, Trash2, FileText, ShoppingCart, CreditCard as Edit, CircleCheck as CheckCircle, Circle as XCircle, Calculator, Download } from 'lucide-react';
 import { getSales, getProducts, addSale, updateProduct, updateSale, deleteSale, getStockSalesCalculations, addStockSalesCalculation, deleteStockSalesCalculation, getPurchases, getMultiPurchases } from '../utils/dataService';
-import { generateInvoicePDF, autoGenerateSimpleInvoice, generateModernSaleInvoice } from '../utils/pdfService';
+import { generateModernSaleInvoice } from '../utils/pdfService';
 import { emecefService } from '../utils/emecefService';
 import { getSettings } from '../utils/dataService';
 
@@ -471,18 +471,6 @@ const VentesModule: React.FC<VentesModuleProps> = ({ user }) => {
     }
   };
 
-  const calculateQuantitySold = () => {
-    const initial = parseInt(stockCalcFormData.initialStock || '0');
-    const final = parseInt(stockCalcFormData.finalStock || '0');
-    const stockEntry = parseInt(stockCalcFormData.stockEntry || '0');
-    const damaged = parseInt(stockCalcFormData.damaged || '0');
-    const broken = parseInt(stockCalcFormData.broken || '0');
-    const leaking = parseInt(stockCalcFormData.leaking || '0');
-
-    // Nouvelle formule : Stock Initial + Entrée en Stock - (Endommagés + Cassés + Fuyants) - Stock Final = Quantité Vendue
-    return initial + stockEntry - (damaged + broken + leaking) - final;
-  };
-
   const calculateRowQuantitySold = (row: ProductRow): number => {
     const initial = parseInt(row.initialStock || '0');
     const final = parseInt(row.finalStock || '0');
@@ -677,59 +665,6 @@ const VentesModule: React.FC<VentesModuleProps> = ({ user }) => {
     } catch (error) {
       console.error('Erreur lors de la réalisation des ventes:', error);
       alert('Erreur lors de la réalisation des ventes');
-    }
-  };
-
-  const handleStockCalcSubmit = async () => {
-    if (!stockCalcFormData.productId || !stockCalcFormData.initialStock || !stockCalcFormData.finalStock) {
-      alert('Veuillez remplir tous les champs obligatoires');
-      return;
-    }
-
-    const selectedProduct = products.find(p => p.id === stockCalcFormData.productId);
-    if (!selectedProduct) return;
-
-    const quantitySold = calculateQuantitySold();
-
-    const newCalculation: StockSalesCalculation = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      date: new Date().toISOString().split('T')[0],
-      periodStart: stockCalcFormData.periodStart,
-      periodEnd: stockCalcFormData.periodEnd,
-      productId: stockCalcFormData.productId,
-      productName: selectedProduct.nom,
-      initialStock: parseInt(stockCalcFormData.initialStock),
-      finalStock: parseInt(stockCalcFormData.finalStock),
-      stockEntry: parseInt(stockCalcFormData.stockEntry || '0'),
-      damaged: parseInt(stockCalcFormData.damaged || '0'),
-      broken: parseInt(stockCalcFormData.broken || '0'),
-      leaking: parseInt(stockCalcFormData.leaking || '0'),
-      quantitySold: quantitySold,
-      notes: stockCalcFormData.notes,
-      createdAt: new Date().toISOString(),
-      createdBy: user.username
-    };
-
-    try {
-      await addStockSalesCalculation(newCalculation);
-      alert('Calcul de ventes enregistré avec succès !');
-      setStockCalcFormData({
-        productId: '',
-        periodStart: new Date().toISOString().split('T')[0],
-        periodEnd: new Date().toISOString().split('T')[0],
-        initialStock: '',
-        finalStock: '',
-        stockEntry: '0',
-        damaged: '0',
-        broken: '0',
-        leaking: '0',
-        notes: ''
-      });
-      setShowStockCalcForm(false);
-      loadData();
-    } catch (error) {
-      console.error('Erreur lors de l\'enregistrement:', error);
-      alert('Erreur lors de l\'enregistrement du calcul');
     }
   };
 
@@ -1762,7 +1697,6 @@ const VentesModule: React.FC<VentesModuleProps> = ({ user }) => {
                               invoiceNumber: sale.numeroFacture || `FAC-${sale.id}`,
                               client: sale.client,
                               items: [{
-                                produitId: sale.produitId,
                                 produitNom: sale.produitNom,
                                 prixUnitaire: sale.prixUnitaire,
                                 quantite: sale.quantite,

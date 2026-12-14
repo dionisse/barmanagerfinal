@@ -2,7 +2,7 @@ import { supabaseService } from './supabaseService';
 
 export class SyncService {
   private syncInterval: number = 5 * 60 * 1000; // 5 minutes
-  private intervalId: NodeJS.Timeout | null = null;
+  private intervalId: ReturnType<typeof setInterval> | null = null;
   private currentUserId: string | null = null;
 
   startAutoSync(userId: string) {

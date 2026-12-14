@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, Client } from '../types';
-import { Plus, Search, CreditCard as Edit, Trash2, Users, Phone, MapPin, Wallet, TrendingUp, UserPlus, CircleAlert as AlertCircle, MessageCircle } from 'lucide-react';
+import { Search, CreditCard as Edit, Trash2, Users, Phone, MapPin, Wallet, TrendingUp, UserPlus, CircleAlert as AlertCircle, MessageCircle } from 'lucide-react';
 import { getClients, addClient, updateClient, deleteClient, getSales } from '../utils/dataService';
 import { getWhatsappLink } from '../utils/whatsappService';
 
@@ -13,7 +13,7 @@ interface ClientWithStats extends Client {
   nombreAchats: number;
 }
 
-const ClientsModule: React.FC<ClientsModuleProps> = ({ user }) => {
+const ClientsModule: React.FC<ClientsModuleProps> = ({ user: _user }) => {
   const [clients, setClients] = useState<ClientWithStats[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);

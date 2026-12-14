@@ -5,8 +5,8 @@
  * - Vérification code + nouveau mot de passe
  */
 import React, { useState } from 'react';
-import { Key, Lock, MessageCircle, Mail, Eye, EyeOff, Loader2, CheckCircle, AlertTriangle, ArrowLeft, ShieldCheck } from 'lucide-react';
-import { requestPasswordReset, verifyPasswordResetCode, resetPassword } from '../utils/registrationService';
+import { Key, Lock, MessageCircle, Mail, Eye, EyeOff, CheckCircle, AlertTriangle, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { requestPasswordReset, resetPassword } from '../utils/registrationService';
 import { checkPasswordStrength } from '../utils/securityService';
 
 interface PasswordResetFormProps {

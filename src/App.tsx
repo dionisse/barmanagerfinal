@@ -17,8 +17,8 @@ import ParametresModule from './components/ParametresModule';
 import ClientsModule from './components/ClientsModule';
 const DocumentsModule = React.lazy(() => import('./components/DocumentsModule'));
 import PWAInstallPrompt from './components/PWAInstallPrompt';
-import { User, UserType, UserLot, License } from './types';
-import { checkLicenseExpiration, checkUserLicenseAccess, getUserLots, getLicenses, setReadOnlyMode } from './utils/dataService';
+import { User, UserLot, License } from './types';
+import { checkLicenseExpiration, checkUserLicenseAccess, setReadOnlyMode } from './utils/dataService';
 import { enhancedSyncService } from './utils/enhancedSyncService';
 import { storageService } from './utils/storageService';
 import { documentStorageService } from './utils/documentStorageService';
@@ -29,7 +29,6 @@ import {
   stopLicenseNotificationWatcher
 } from './utils/licenseNotificationService';
 import { computeTrialStatus } from './utils/trialService';
-import { simpleAuth } from './utils/simpleAuthService';
 
 type AuthView = 'landing' | 'login' | 'register' | 'reset';
 
@@ -107,6 +106,10 @@ function App() {
       if (licenseCheck.hasAccess) {
         // Reconstruire l'ID utilisateur pour s'assurer qu'il est au format correct
         const userLotId = licenseCheck.userLot?.id;
+        if (!userLotId) {
+          handleLogout();
+          return;
+        }
         const userType = user.type.toLowerCase();
         // Convertir "Employé" en "employe" pour éviter les problèmes d'encodage
         const normalizedUserType = userType === 'employé' ? 'employe' : userType;
@@ -262,7 +265,6 @@ function App() {
           setLicenseExpired(trialStatus.isExpired);
         } else if (licenseCheck.userLot) {
           // Essai expiré -> lecture seule
-          const trialStatus = computeTrialStatus(licenseCheck.userLot as any, licenseCheck.license as any);
           user = {
             ...user,
             license: licenseCheck.license,

@@ -32,6 +32,7 @@ export class SupabaseService {
         .select('id')
         .eq('user_lot_id', userLotId)
         .maybeSingle();
+      if (checkError) throw checkError;
 
       let result;
 
@@ -518,7 +519,7 @@ export class SupabaseService {
       }
       
       // Tester la connexion en faisant une requête simple
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('users')
         .select('id')
         .limit(1);

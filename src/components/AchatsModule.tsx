@@ -7,7 +7,7 @@ interface AchatsModuleProps {
   user: User;
 }
 
-const AchatsModule: React.FC<AchatsModuleProps> = ({ user }) => {
+const AchatsModule: React.FC<AchatsModuleProps> = ({ user: _user }) => {
   const [purchases, setPurchases] = useState<MultiPurchase[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [showForm, setShowForm] = useState(false);

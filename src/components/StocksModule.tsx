@@ -7,9 +7,9 @@ interface StocksModuleProps {
   user: User;
 }
 
-const StocksModule: React.FC<StocksModuleProps> = ({ user }) => {
+const StocksModule: React.FC<StocksModuleProps> = ({ user: _user }) => {
   const [products, setProducts] = useState<Product[]>([]);
-  const [inventoryRecords, setInventoryRecords] = useState<InventoryRecord[]>([]);
+  const [, setInventoryRecords] = useState<InventoryRecord[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [showAdjustModal, setShowAdjustModal] = useState(false);
   const [showInventoryModal, setShowInventoryModal] = useState(false);

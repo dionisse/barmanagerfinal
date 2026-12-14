@@ -1,7 +1,8 @@
+import { getErrorMessage } from '../utils/errorUtils';
 import React, { useState, useEffect } from 'react';
 import { User, License, LicenseSettings, UserLot, LicensePayment } from '../types';
-import { Shield, Users, Calendar, Key, AlertTriangle, Clock, CheckCircle, XCircle, UserPlus, Package, Zap, CreditCard, TrendingUp, Receipt } from 'lucide-react';
-import { getLicenses, addLicense, updateLicense, checkLicenseExpiration, getUserLots, addUserLot, updateUserLot, deleteUserLot } from '../utils/dataService';
+import { Shield, Users, Calendar, Key, AlertTriangle, Clock, CheckCircle, XCircle, UserPlus, Zap, CreditCard, TrendingUp, Receipt } from 'lucide-react';
+import { addLicense, checkLicenseExpiration, addUserLot, updateUserLot } from '../utils/dataService';
 import { simpleAuth } from '../utils/simpleAuthService';
 import { supabase } from '../utils/supabaseService';
 import { LICENSE_PLANS, computeLicenseStatus } from '../utils/licenseService';
@@ -233,7 +234,7 @@ const LicencesModule: React.FC<LicencesModuleProps> = ({ user }) => {
         alert('❌ Erreur: ' + (result.message || 'Échec de la création'));
       }
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      alert('❌ Erreur: ' + getErrorMessage(error));
     } finally {
       setCreating(false);
     }
@@ -324,7 +325,7 @@ const LicencesModule: React.FC<LicencesModuleProps> = ({ user }) => {
     const userLot = userLots.find(lot => lot.id === userLotId);
     if (!userLot) return;
 
-    const updatedUserLot = {
+    const updatedUserLot: UserLot = {
       ...userLot,
       status: userLot.status === 'active' ? 'suspended' : 'active'
     };
@@ -405,7 +406,7 @@ const LicencesModule: React.FC<LicencesModuleProps> = ({ user }) => {
       loadData();
     } catch (error) {
       console.error('❌ Erreur lors de la suppression:', error);
-      alert('Erreur: ' + error.message);
+      alert('Erreur: ' + getErrorMessage(error));
     }
   };
 

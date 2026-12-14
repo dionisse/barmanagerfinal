@@ -7,7 +7,7 @@ interface EmballagesModuleProps {
   user: User;
 }
 
-const EmballagesModule: React.FC<EmballagesModuleProps> = ({ user }) => {
+const EmballagesModule: React.FC<EmballagesModuleProps> = ({ user: _user }) => {
   const [packaging, setPackaging] = useState<Packaging[]>([]);
   const [packagingPurchases, setPackagingPurchases] = useState<PackagingPurchase[]>([]);
   const [showPackagingForm, setShowPackagingForm] = useState(false);

@@ -118,7 +118,6 @@ class SimpleAuthService {
           username: dbUser.username,
           type: dbUser.role || 'Propriétaire',
           dateCreation: dbUser.created_at || new Date().toISOString(),
-          userLotId: null
         };
         console.log('👑 Propriétaire connecté');
         return { success: true, user, message: 'Connexion réussie' };

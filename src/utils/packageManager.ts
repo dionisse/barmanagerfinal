@@ -46,6 +46,7 @@ export class PackageManager {
   getStorageConfig(): StorageConfig {
     return {
       ...this.config.storage,
+      type: this.config.storage.type as StorageConfig['type'],
       maxSize: this.MAX_STORAGE_SIZE
     };
   }
@@ -64,7 +65,6 @@ export class PackageManager {
 
   // Vérification du quota de stockage
   checkStorageQuota(): { used: number; available: number; percentage: number; exceeded: boolean } {
-    const storageConfig = this.getStorageConfig();
     // Estimation approximative de l'espace utilisé
     let totalUsed = 2 * 1024 * 1024; // Estimation de base de 2MB
 
@@ -91,7 +91,7 @@ export class PackageManager {
       this.logDebug('Nettoyage du stockage...');
       
       // Supprimer les anciennes données d'inventaire (plus de 3 mois)
-      const inventoryRecords = await indexedDBService.getAllData('inventory_records');
+      const inventoryRecords = await indexedDBService.getAllData<any>('inventory_records');
       const threeMonthsAgo = new Date();
       threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
       
@@ -186,7 +186,7 @@ export class PackageManager {
       const exportData = {
         package: this.getPackageInfo(),
         timestamp: new Date().toISOString(),
-        data: {}
+        data: {} as Record<string, string | null>
       };
 
       // Exporter toutes les données
@@ -208,6 +208,28 @@ export class PackageManager {
     }
   }
   
+  importData(raw: string): boolean {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !('data' in parsed) || !parsed.data || typeof parsed.data !== 'object') return false;
+      const data = parsed.data as Record<string, unknown>;
+      const prefix = this.getStorageConfig().prefix;
+      for (const [key, value] of Object.entries(data)) {
+        if (!key.startsWith(prefix) || (typeof value !== 'string' && value !== null)) continue;
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      return true;
+    } catch (error) {
+      console.error('Erreur lors de l’import des données:', error);
+      return false;
+    }
+  }
+
+  private logDebug(...args: unknown[]): void {
+    console.debug('[AHANDJO Package]', ...args);
+  }
+
   // Obtenir des statistiques sur le stockage
   getStorageStats(): { totalSize: number; totalKeys: number; keys: string[]; quota: any } {
     try {

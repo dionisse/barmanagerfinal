@@ -1,3 +1,4 @@
+import { getErrorMessage, getErrorName } from './errorUtils';
 export interface EmecefInvoiceData {
   client: {
     nom: string;
@@ -106,7 +107,7 @@ export class EmecefService {
       this.logDebug('Erreur dans generateEmecefCode:', error);
       return {
         success: false,
-        error: `Erreur technique: ${error.message}`
+        error: `Erreur technique: ${getErrorMessage(error)}`
       };
     }
   }
@@ -238,14 +239,14 @@ export class EmecefService {
           throw new Error(result.error || 'Réponse invalide de l\'API eMecef');
         }
       } catch (error) {
-        this.logDebug(`❌ Tentative ${attempt + 1} échouée:`, error.message);
+        this.logDebug(`❌ Tentative ${attempt + 1} échouée:`, getErrorMessage(error));
         this.logDebug('Détails de l\'erreur:', error);
         lastError = error;
         
         // Analyser le type d'erreur pour fournir des messages plus précis
-        if (error.name === 'TypeError' && error.message.includes('Failed to fetch')) {
+        if (getErrorName(error) === 'TypeError' && getErrorMessage(error).includes('Failed to fetch')) {
           this.logDebug('🔍 Erreur de type "Failed to fetch" détectée - problème de connectivité ou CORS');
-        } else if (error.name === 'AbortError') {
+        } else if (getErrorName(error) === 'AbortError') {
           this.logDebug('⏰ Timeout de la requête - l\'API met trop de temps à répondre');
         }
 
@@ -261,11 +262,11 @@ export class EmecefService {
     this.logDebug('Dernière erreur:', lastError);
     
     // Fournir un message d'erreur plus informatif selon le type d'erreur
-    let errorMessage = `Échec après ${this.retryCount} tentatives: ${lastError.message}`;
+    let errorMessage = `Échec après ${this.retryCount} tentatives: ${getErrorMessage(lastError)}`;
     
-    if (lastError.name === 'TypeError' && lastError.message.includes('Failed to fetch')) {
+    if (getErrorName(lastError) === 'TypeError' && getErrorMessage(lastError).includes('Failed to fetch')) {
       errorMessage += '\n\nCauses possibles:\n- L\'API standardizedInvoice n\'est pas accessible\n- Problème de configuration CORS\n- URL de l\'API incorrecte\n- Aucune connexion internet';
-    } else if (lastError.name === 'AbortError') {
+    } else if (getErrorName(lastError) === 'AbortError') {
       errorMessage += '\n\nL\'API met trop de temps à répondre (timeout de 30s)';
     }
     
@@ -316,7 +317,7 @@ export class EmecefService {
       this.logDebug('Erreur de test de connexion:', error);
       return {
         success: false,
-        message: `Erreur de connexion: ${error.message}`
+        message: `Erreur de connexion: ${getErrorMessage(error)}`
       };
     }
   }
@@ -347,7 +348,7 @@ export class EmecefService {
     } catch (error) {
       return {
         success: false,
-        error: `Erreur lors de la vérification du statut: ${error.message}`
+        error: `Erreur lors de la vérification du statut: ${getErrorMessage(error)}`
       };
     }
   }

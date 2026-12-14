@@ -127,7 +127,6 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({
   };
 
   const errorCount = notifications.filter(n => n.severity === 'error').length;
-  const warningCount = notifications.filter(n => n.severity === 'warning').length;
   const totalCount = notifications.length;
 
   const getIcon = (notif: Notification) => {
