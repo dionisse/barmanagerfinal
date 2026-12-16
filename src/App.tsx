@@ -16,6 +16,7 @@ import DepensesModule from './components/DepensesModule';
 import ParametresModule from './components/ParametresModule';
 import ClientsModule from './components/ClientsModule';
 const DocumentsModule = React.lazy(() => import('./components/DocumentsModule'));
+const WaitressSalesModule = React.lazy(() => import('./components/WaitressSalesModule'));
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import { User, UserLot, License } from './types';
 import { checkLicenseExpiration, checkUserLicenseAccess, setReadOnlyMode } from './utils/dataService';
@@ -341,6 +342,8 @@ function App() {
         return <AchatsModule user={currentUser} />;
       case 'ventes':
         return <VentesModule user={currentUser} />;
+      case 'carnets':
+        return <React.Suspense fallback={<div className="min-h-[50vh] p-8 text-center text-stone-600">Chargement des carnets serveuses…</div>}><WaitressSalesModule user={currentUser} /></React.Suspense>;
       case 'stocks':
         return <StocksModule user={currentUser} />;
       case 'rapports':

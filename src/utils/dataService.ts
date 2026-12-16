@@ -1,5 +1,5 @@
 import { getErrorMessage } from './errorUtils';
-import { Product, Purchase, Sale, DashboardStats, MultiPurchase, Packaging, PackagingPurchase, Expense, License, InventoryRecord, Settings, UserLot, StockSalesCalculation, Versement, Client, Supplier } from '../types';
+import { Product, Purchase, Sale, DashboardStats, MultiPurchase, Packaging, PackagingPurchase, Expense, License, InventoryRecord, Settings, UserLot, StockSalesCalculation, Versement, Client, Supplier, Waitress, QuickSale, QuickReturn, WaitressClosing, SalaryAdvance } from '../types';
 import { supabaseService } from './supabaseService';
 import { indexedDBService } from './indexedDBService';
 import { enhancedSyncService } from './enhancedSyncService';
@@ -303,6 +303,72 @@ export const deleteSale = async (saleId: string): Promise<void> => {
   await indexedDBService.deleteData('sales', saleId);
   
   // Trigger sync after data change
+  triggerSync();
+};
+
+// Quick waitress sales and salary reconciliation
+export const getWaitresses = async (): Promise<Waitress[]> =>
+  indexedDBService.getAllData<Waitress>('waitresses');
+
+export const saveWaitress = async (waitress: Waitress): Promise<void> => {
+  ensureNotReadOnly();
+  await indexedDBService.saveData('waitresses', waitress);
+  triggerSync();
+};
+
+export const getQuickSales = async (): Promise<QuickSale[]> =>
+  indexedDBService.getAllData<QuickSale>('quick_sales');
+
+export const recordQuickSale = async (sale: QuickSale): Promise<void> => {
+  ensureNotReadOnly();
+  await indexedDBService.recordQuickSaleWithStock(sale);
+  triggerSync();
+};
+
+export const getQuickReturns = async (): Promise<QuickReturn[]> =>
+  indexedDBService.getAllData<QuickReturn>('quick_returns');
+
+export const recordQuickReturn = async (quickReturn: QuickReturn): Promise<void> => {
+  ensureNotReadOnly();
+  await indexedDBService.recordQuickReturnWithStock(quickReturn);
+  triggerSync();
+};
+
+export const removePendingSalaryAdvance = async (advanceId: string): Promise<void> => {
+  ensureNotReadOnly();
+  const advance = (await indexedDBService.getAllData<SalaryAdvance>('salary_advances')).find(item => item.id === advanceId);
+  if (!advance || advance.status !== 'pending') throw new Error('Seule une avance en attente peut être annulée.');
+  await indexedDBService.deleteData('salary_advances', advanceId);
+  triggerSync();
+};
+
+export const deleteWaitressClosing = async (closingId: string): Promise<void> => {
+  ensureNotReadOnly();
+  const linkedAdvance = (await indexedDBService.getAllData<SalaryAdvance>('salary_advances'))
+    .find(item => item.closingId === closingId && item.status === 'approved');
+  if (linkedAdvance) throw new Error('Cette clôture a déjà généré une avance validée; enregistrez une régularisation plutôt que de la rouvrir.');
+  const advances = await indexedDBService.getAllData<SalaryAdvance>('salary_advances');
+  const pendingAdvance = advances.find(item => item.closingId === closingId && item.status === 'pending');
+  if (pendingAdvance) await indexedDBService.deleteData('salary_advances', pendingAdvance.id);
+  await indexedDBService.deleteData('waitress_closings', closingId);
+  triggerSync();
+};
+
+export const getWaitressClosings = async (): Promise<WaitressClosing[]> =>
+  indexedDBService.getAllData<WaitressClosing>('waitress_closings');
+
+export const saveWaitressClosing = async (closing: WaitressClosing): Promise<void> => {
+  ensureNotReadOnly();
+  await indexedDBService.saveData('waitress_closings', closing);
+  triggerSync();
+};
+
+export const getSalaryAdvances = async (): Promise<SalaryAdvance[]> =>
+  indexedDBService.getAllData<SalaryAdvance>('salary_advances');
+
+export const saveSalaryAdvance = async (advance: SalaryAdvance): Promise<void> => {
+  ensureNotReadOnly();
+  await indexedDBService.saveData('salary_advances', advance);
   triggerSync();
 };
 
@@ -890,121 +956,56 @@ export const deleteStockSalesCalculation = async (calculationId: string): Promis
   triggerSync();
 };
 
-// Fonction pour recalculer le stock à partir de tous les achats historiques
+// Recalcule les soldes de stock en tenant compte des achats, ventes POS, sorties rapides et retours.
 export const recalculateStockFromPurchases = async (): Promise<{ success: boolean; message: string; details?: any }> => {
   try {
-    console.log('[RECALCUL STOCK] Début du recalcul du stock à partir des achats...');
-
-    // Récupérer tous les produits et achats
-    const products = await getProducts();
-    const multiPurchases = await getMultiPurchases();
-
-    console.log('[RECALCUL STOCK] Données chargées:', {
-      produits: products.length,
-      achats: multiPurchases.length
-    });
-
-    if (multiPurchases.length === 0) {
-      return {
-        success: true,
-        message: 'Aucun achat trouvé. Le stock reste inchangé.',
-        details: { productsProcessed: 0, purchasesProcessed: 0 }
-      };
+    const [products, purchases, multiPurchases, sales, quickSales, quickReturns] = await Promise.all([
+      getProducts(), getPurchases(), getMultiPurchases(), getSales(), getQuickSales(), getQuickReturns()
+    ]);
+    const purchaseCount = purchases.length + multiPurchases.length;
+    if (purchaseCount === 0) {
+      return { success: true, message: 'Aucun achat historique trouvé. Le stock reste inchangé.', details: { productsProcessed: 0, purchasesProcessed: 0 } };
     }
 
-    // Créer un map pour accumuler les quantités par produit
-    const stockAccumulator: { [productId: string]: { quantity: number; lastPrice: number } } = {};
+    const stockAccumulator: Record<string, { quantity: number; lastPrice: number }> = {};
+    const adjust = (productId: string, quantity: number, price?: number) => {
+      const entry = stockAccumulator[productId] || { quantity: 0, lastPrice: 0 };
+      entry.quantity += quantity;
+      if (price !== undefined) entry.lastPrice = price;
+      stockAccumulator[productId] = entry;
+    };
+    purchases.forEach(item => adjust(item.produitId, item.quantite, item.prixUnitaire));
+    multiPurchases.forEach(order => order.items.forEach(item => adjust(item.produitId, item.quantite, item.prixUnitaire)));
+    sales.forEach(sale => adjust(sale.produitId, -sale.quantite));
+    quickSales.forEach(order => order.items.forEach(item => adjust(item.productId, -item.quantity)));
+    quickReturns.forEach(order => order.items.forEach(item => adjust(item.productId, item.quantity)));
 
-    // Parcourir tous les achats et accumuler les quantités
-    for (const purchase of multiPurchases) {
-      console.log(`[RECALCUL STOCK] Traitement commande ${purchase.numeroCommande}:`, {
-        date: purchase.dateAchat,
-        fournisseur: purchase.fournisseur,
-        items: purchase.items.length
-      });
-
-      for (const item of purchase.items) {
-        if (!stockAccumulator[item.produitId]) {
-          stockAccumulator[item.produitId] = {
-            quantity: 0,
-            lastPrice: item.prixUnitaire
-          };
-        }
-
-        stockAccumulator[item.produitId].quantity += item.quantite;
-        stockAccumulator[item.produitId].lastPrice = item.prixUnitaire;
-
-        console.log(`[RECALCUL STOCK]   - ${item.produitNom}: +${item.quantite} unités (total accumulé: ${stockAccumulator[item.produitId].quantity})`);
-      }
-    }
-
-    // Mettre à jour le stock de chaque produit
     let updatedCount = 0;
     let notFoundCount = 0;
-    const updateDetails: any[] = [];
-
+    const updateDetails: { nom: string; stockAvant: number; stockApres: number; différence: number }[] = [];
     for (const [productId, accumulation] of Object.entries(stockAccumulator)) {
-      const product = products.find(p => p.id === productId);
-
-      if (product) {
-        const oldStock = product.stockActuel;
-        const newStock = accumulation.quantity;
-
-        console.log(`[RECALCUL STOCK] Mise à jour ${product.nom}:`, {
-          stockAvant: oldStock,
-          stockCalculé: newStock,
-          différence: newStock - oldStock,
-          prixAchat: accumulation.lastPrice
-        });
-
-        const updatedProduct = {
-          ...product,
-          stockActuel: newStock,
-          prixAchat: accumulation.lastPrice
-        };
-
-        await updateProduct(updatedProduct);
-        updatedCount++;
-
-        updateDetails.push({
-          nom: product.nom,
-          stockAvant: oldStock,
-          stockApres: newStock,
-          différence: newStock - oldStock
-        });
-
-        console.log(`[RECALCUL STOCK] ✓ ${product.nom} mis à jour: ${oldStock} → ${newStock} unités`);
-      } else {
-        notFoundCount++;
-        console.warn(`[RECALCUL STOCK] ✗ Produit non trouvé: ${productId}`);
-      }
+      const product = products.find(item => item.id === productId);
+      if (!product) { notFoundCount += 1; continue; }
+      const oldStock = Number(product.stockActuel) || 0;
+      const newStock = Math.max(0, accumulation.quantity);
+      await updateProduct({
+        ...product,
+        stockActuel: newStock,
+        prixAchat: accumulation.lastPrice || product.prixAchat
+      });
+      updatedCount += 1;
+      updateDetails.push({ nom: product.nom, stockAvant: oldStock, stockApres: newStock, différence: newStock - oldStock });
     }
 
-    console.log('[RECALCUL STOCK] Recalcul terminé:', {
-      produitsTraités: updatedCount,
-      produitsNonTrouvés: notFoundCount,
-      achatsAnalysés: multiPurchases.length
-    });
-
-    // Déclencher l'événement de mise à jour du stock
     window.dispatchEvent(new CustomEvent('stockUpdated'));
-
     return {
       success: true,
-      message: `Stock recalculé avec succès!\n${updatedCount} produit(s) mis à jour sur ${Object.keys(stockAccumulator).length} trouvé(s).\n${multiPurchases.length} achat(s) analysé(s).`,
-      details: {
-        productsUpdated: updatedCount,
-        productsNotFound: notFoundCount,
-        purchasesProcessed: multiPurchases.length,
-        updateDetails
-      }
+      message: `Stock recalculé pour ${updatedCount} produit(s), en tenant compte des achats, ventes POS, sorties rapides et retours.`,
+      details: { productsUpdated: updatedCount, productsNotFound: notFoundCount, purchasesProcessed: purchaseCount, updateDetails }
     };
   } catch (error) {
     console.error('[RECALCUL STOCK] Erreur lors du recalcul:', error);
-    return {
-      success: false,
-      message: `Erreur lors du recalcul du stock: ${error instanceof Error ? getErrorMessage(error) : 'Erreur inconnue'}`
-    };
+    return { success: false, message: `Erreur lors du recalcul du stock: ${error instanceof Error ? getErrorMessage(error) : 'Erreur inconnue'}` };
   }
 };
 

@@ -1,4 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase, StoreNames, StoreValue } from 'idb';
+import { QuickReturn, QuickSale } from '../types';
 
 interface GobexDB extends DBSchema {
   products: {
@@ -90,11 +91,16 @@ interface GobexDB extends DBSchema {
     value: any;
     indexes: { 'by-id': string };
   };
+  waitresses: { key: string; value: any; indexes: { 'by-id': string } };
+  quick_sales: { key: string; value: any; indexes: { 'by-id': string } };
+  quick_returns: { key: string; value: any; indexes: { 'by-id': string } };
+  waitress_closings: { key: string; value: any; indexes: { 'by-id': string } };
+  salary_advances: { key: string; value: any; indexes: { 'by-id': string } };
 }
 
 export class IndexedDBService {
   private baseDbName = 'gobex-db';
-  private dbVersion = 6;
+  private dbVersion = 7;
   private db: IDBPDatabase<GobexDB> | null = null;
   private debugMode = true;
   private currentUserLotId: string | null = null;
@@ -244,6 +250,17 @@ export class IndexedDBService {
               this.logDebug('Store suppliers créé');
             }
           }
+
+          // Version 7 - Carnets serveuses, clôtures et avances sur salaire.
+          if (oldVersion < 7) {
+            const stores = ['waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances'] as const;
+            for (const storeName of stores) {
+              if (!db.objectStoreNames.contains(storeName)) {
+                const store = db.createObjectStore(storeName, { keyPath: 'id' });
+                store.createIndex('by-id', 'id');
+              }
+            }
+          }
         },
       });
 
@@ -329,6 +346,75 @@ export class IndexedDBService {
       this.logDebug(`Données sauvegardées dans ${storeName}:`, key);
     } catch (error) {
       console.error(`Erreur lors de la sauvegarde dans ${storeName}:`, error);
+      throw error;
+    }
+  }
+
+  /** Save a waitress hand-off and decrement the shared bar stock in one IndexedDB transaction. */
+  async recordQuickSaleWithStock(sale: QuickSale): Promise<void> {
+    if (!this.db) {
+      await this.initDB();
+      if (!this.db) throw new Error('IndexedDB non disponible');
+    }
+    const tx = this.db.transaction(['products', 'quick_sales', 'waitress_closings'], 'readwrite');
+    try {
+      const closing = await tx.objectStore('waitress_closings').get(`${sale.date}__${sale.waitressId}`);
+      if (closing) throw new Error('Cette serveuse est déjà clôturée pour la journée sélectionnée.');
+      const products = tx.objectStore('products');
+      for (const line of sale.items) {
+        const product = await products.get(line.productId);
+        if (!product) throw new Error(`Produit introuvable : ${line.productName}`);
+        const stock = Number(product.stockActuel) || 0;
+        if (line.quantity <= 0 || line.quantity > stock) {
+          throw new Error(`Stock insuffisant pour ${product.nom} (disponible : ${stock}).`);
+        }
+        await products.put({ ...product, stockActuel: stock - line.quantity });
+      }
+      await tx.objectStore('quick_sales').put(sale);
+      await tx.done;
+    } catch (error) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /** Save a partial return, restore bar stock and cap returns to the original hand-off quantity. */
+  async recordQuickReturnWithStock(quickReturn: QuickReturn): Promise<void> {
+    if (!this.db) {
+      await this.initDB();
+      if (!this.db) throw new Error('IndexedDB non disponible');
+    }
+    const tx = this.db.transaction(['products', 'quick_sales', 'quick_returns', 'waitress_closings'], 'readwrite');
+    try {
+      const closing = await tx.objectStore('waitress_closings').get(`${quickReturn.date}__${quickReturn.waitressId}`);
+      if (closing) throw new Error('Cette journée est déjà clôturée pour cette serveuse.');
+      const sales = tx.objectStore('quick_sales');
+      const sale = await sales.get(quickReturn.saleId) as QuickSale | undefined;
+      if (!sale || sale.waitressId !== quickReturn.waitressId) throw new Error('Bon de sortie introuvable pour cette serveuse.');
+      const returnsStore = tx.objectStore('quick_returns');
+      const existingReturns = await returnsStore.getAll() as QuickReturn[];
+      const products = tx.objectStore('products');
+
+      for (const line of quickReturn.items) {
+        const issued = sale.items.filter(item => item.productId === line.productId).reduce((sum, item) => sum + item.quantity, 0);
+        const alreadyReturned = existingReturns
+          .filter(item => item.saleId === sale.id)
+          .flatMap(item => item.items)
+          .filter(item => item.productId === line.productId)
+          .reduce((sum, item) => sum + item.quantity, 0);
+        if (line.quantity <= 0 || line.quantity > issued - alreadyReturned) {
+          throw new Error(`La quantité retournée dépasse le solde du bon ${sale.id.slice(0, 8)}.`);
+        }
+        const product = await products.get(line.productId);
+        if (!product) throw new Error(`Produit introuvable : ${line.productName}`);
+        await products.put({ ...product, stockActuel: (Number(product.stockActuel) || 0) + line.quantity });
+      }
+      await returnsStore.put(quickReturn);
+      await tx.done;
+    } catch (error) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
       throw error;
     }
   }
@@ -534,6 +620,11 @@ export class IndexedDBService {
       data.userLots = await this.getAllData('user_lots');
       data.licenses = await this.getAllData('licenses');
       data.users = await this.getAllData('users');
+      data.waitresses = await this.getAllData('waitresses');
+      data.quickSales = await this.getAllData('quick_sales');
+      data.quickReturns = await this.getAllData('quick_returns');
+      data.waitressClosings = await this.getAllData('waitress_closings');
+      data.salaryAdvances = await this.getAllData('salary_advances');
 
       // Récupérer les paramètres
       const settings = await this.getDataById<{ value?: unknown; key: string }>('settings', 'app_settings');
@@ -685,6 +776,22 @@ export class IndexedDBService {
         }
       }
 
+      // Données des carnets serveuses et du suivi de paie
+      const operationalStores = [
+        ['waitresses', 'waitresses'],
+        ['quickSales', 'quick_sales'],
+        ['quickReturns', 'quick_returns'],
+        ['waitressClosings', 'waitress_closings'],
+        ['salaryAdvances', 'salary_advances']
+      ] as const;
+      for (const [payloadKey, storeName] of operationalStores) {
+        const items = data[payloadKey];
+        if (!Array.isArray(items) || items.length === 0) continue;
+        const tx = this.db.transaction(storeName, 'readwrite');
+        await Promise.all(validateItems(items, storeName).map(item => tx.store.put(item)));
+        await tx.done;
+      }
+
       // Paramètres - structure spéciale pour settings
       if (data.settings) {
         const settingsTx = this.db.transaction('settings', 'readwrite');
@@ -727,7 +834,8 @@ export class IndexedDBService {
       const stores: StoreNames<GobexDB>[] = [
         'products', 'sales', 'purchases', 'multi_purchases',
         'packaging', 'packaging_purchases', 'expenses',
-        'inventory_records', 'user_lots', 'licenses', 'users', 'versements'
+        'inventory_records', 'user_lots', 'licenses', 'users', 'versements',
+        'waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances'
       ];
       
       for (const store of stores) {
@@ -774,7 +882,8 @@ export class IndexedDBService {
       const stores: StoreNames<GobexDB>[] = [
         'products', 'sales', 'purchases', 'multi_purchases',
         'packaging', 'packaging_purchases', 'expenses',
-        'inventory_records', 'user_lots', 'licenses', 'users', 'versements'
+        'inventory_records', 'user_lots', 'licenses', 'users', 'versements',
+        'waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances'
       ];
       
       const stats: { stores: { name: string; count: number }[]; totalItems: number } = {

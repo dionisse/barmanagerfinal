@@ -3,7 +3,7 @@ import { User } from '../types';
 import {
   Chrome as Home, ShoppingCart, TrendingUp, Package, ChartBar as BarChart3,
   Shield, LogOut, Package2, DollarSign, Settings,
-  Key, Users, Menu, X, Files
+  Key, Users, Menu, X, Files, BookOpen
 } from 'lucide-react';
 import SyncStatusIndicator from './SyncStatusIndicator';
 import NotificationCenter, { GlobalSearch } from './NotificationCenter';
@@ -33,6 +33,7 @@ const Navigation: React.FC<NavigationProps> = ({
     { id: 'documents', label: 'Documents', icon: Files },
     { id: 'achats', label: 'Achats', icon: ShoppingCart },
     { id: 'ventes', label: 'Ventes', icon: TrendingUp },
+    { id: 'carnets', label: 'Carnets', icon: BookOpen },
     { id: 'stocks', label: 'Stocks', icon: Package },
     { id: 'emballages', label: 'Emballages', icon: Package2 },
     { id: 'clients', label: 'Clients', icon: Users },

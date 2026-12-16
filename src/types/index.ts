@@ -225,6 +225,100 @@ export interface Sale {
   emecefError?: string;
 }
 
+export interface Waitress {
+  id: string;
+  name: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface QuickSaleLine {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+/** One quick hand-off order. The cashier records it; stock is decremented immediately. */
+export interface QuickSale {
+  id: string;
+  waitressId: string;
+  waitressName: string;
+  date: string;
+  createdAt: string;
+  cashier: string;
+  items: QuickSaleLine[];
+  total: number;
+  note?: string;
+}
+
+export interface QuickReturn {
+  id: string;
+  saleId: string;
+  waitressId: string;
+  waitressName: string;
+  date: string;
+  createdAt: string;
+  cashier: string;
+  items: QuickSaleLine[];
+  total: number;
+  note?: string;
+}
+
+export interface WaitressClosingLine {
+  productId: string;
+  productName: string;
+  issuedQuantity: number;
+  returnedQuantity: number;
+  soldQuantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface WaitressClosing {
+  id: string;
+  waitressId: string;
+  waitressName: string;
+  date: string;
+  closedAt: string;
+  closedBy: string;
+  lines: WaitressClosingLine[];
+  issuedQuantity: number;
+  returnedQuantity: number;
+  soldQuantity: number;
+  expectedAmount: number;
+  cashReceived: number;
+  shortageAmount: number;
+  shortageValidated: boolean;
+  notes?: string;
+}
+
+export interface SalaryAdvanceDeduction {
+  id: string;
+  date: string;
+  payrollPeriod: string;
+  amount: number;
+  recordedBy: string;
+  note?: string;
+}
+
+export interface SalaryAdvance {
+  id: string;
+  waitressId: string;
+  waitressName: string;
+  kind: 'shortage' | 'salary_advance';
+  amount: number;
+  createdAt: string;
+  createdBy: string;
+  status: 'pending' | 'approved' | 'rejected';
+  approvedAt?: string;
+  approvedBy?: string;
+  closingId?: string;
+  note?: string;
+  deductions: SalaryAdvanceDeduction[];
+}
+
 export interface Packaging {
   id: string;
   nom: string;
