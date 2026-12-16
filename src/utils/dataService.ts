@@ -1,5 +1,5 @@
 import { getErrorMessage } from './errorUtils';
-import { Product, Purchase, Sale, DashboardStats, MultiPurchase, Packaging, PackagingPurchase, Expense, License, InventoryRecord, Settings, UserLot, StockSalesCalculation, Versement, Client, Supplier, Waitress, QuickSale, QuickReturn, WaitressClosing, SalaryAdvance } from '../types';
+import { Product, Purchase, Sale, DashboardStats, MultiPurchase, Packaging, PackagingPurchase, Expense, License, InventoryRecord, Settings, UserLot, StockSalesCalculation, Versement, Client, Supplier, Waitress, QuickSale, QuickReturn, WaitressClosing, SalaryAdvance, Employee, EmployeePayrollEntry } from '../types';
 import { supabaseService } from './supabaseService';
 import { indexedDBService } from './indexedDBService';
 import { enhancedSyncService } from './enhancedSyncService';
@@ -369,6 +369,26 @@ export const getSalaryAdvances = async (): Promise<SalaryAdvance[]> =>
 export const saveSalaryAdvance = async (advance: SalaryAdvance): Promise<void> => {
   ensureNotReadOnly();
   await indexedDBService.saveData('salary_advances', advance);
+  triggerSync();
+};
+
+// Personnel and payroll tracking
+export const getEmployees = async (): Promise<Employee[]> =>
+  indexedDBService.getAllData<Employee>('employees');
+
+export const saveEmployee = async (employee: Employee): Promise<void> => {
+  ensureNotReadOnly();
+  await indexedDBService.saveData('employees', employee);
+  triggerSync();
+};
+
+export const getEmployeePayrollEntries = async (): Promise<EmployeePayrollEntry[]> =>
+  indexedDBService.getAllData<EmployeePayrollEntry>('employee_payroll_entries');
+
+export const saveEmployeePayrollEntry = async (entry: EmployeePayrollEntry): Promise<void> => {
+  ensureNotReadOnly();
+  if (!entry.validated) throw new Error('Validez le mouvement avant de l’enregistrer.');
+  await indexedDBService.saveData('employee_payroll_entries', entry);
   triggerSync();
 };
 

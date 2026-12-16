@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { User, Expense, Versement } from '../types';
-import { Plus, Search, Filter, CreditCard as Edit, Trash2, DollarSign, TrendingDown, Calendar, ArrowUpDown, ArrowUp, ArrowDown, Wallet, Scale } from 'lucide-react';
+import { Plus, Search, Filter, CreditCard as Edit, Trash2, DollarSign, TrendingDown, Calendar, ArrowUpDown, ArrowUp, ArrowDown, Wallet, Scale, UserRound } from 'lucide-react';
 import { getExpenses, addExpense, updateExpense, deleteExpense, getVersements, addVersement, updateVersement, deleteVersement, getSales } from '../utils/dataService';
+import EmployeePayrollModule from './EmployeePayrollModule';
 
 interface DepensesModuleProps {
   user: User;
@@ -10,7 +11,8 @@ interface DepensesModuleProps {
 type SortField = 'date' | 'montant' | 'description' | 'categorie';
 type SortOrder = 'asc' | 'desc';
 
-const DepensesModule: React.FC<DepensesModuleProps> = ({ user: _user }) => {
+const DepensesModule: React.FC<DepensesModuleProps> = ({ user }) => {
+  const [showPersonnelPayroll, setShowPersonnelPayroll] = useState(false);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [versements, setVersements] = useState<Versement[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -60,11 +62,14 @@ const DepensesModule: React.FC<DepensesModuleProps> = ({ user: _user }) => {
       console.log('Données restaurées, rechargement du module Dépenses...');
       loadAll();
     };
+    const handleVersementUpdated = () => { void loadAll(); };
 
     window.addEventListener('dataRestored', handleDataRestored);
+    window.addEventListener('versementUpdated', handleVersementUpdated);
 
     return () => {
       window.removeEventListener('dataRestored', handleDataRestored);
+      window.removeEventListener('versementUpdated', handleVersementUpdated);
     };
   }, []);
 
@@ -336,6 +341,10 @@ const DepensesModule: React.FC<DepensesModuleProps> = ({ user: _user }) => {
 
   const sortedVersements = [...periodVersements].sort((a, b) => b.date.localeCompare(a.date));
 
+  if (showPersonnelPayroll) {
+    return <EmployeePayrollModule user={user} onBack={() => setShowPersonnelPayroll(false)} />;
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
@@ -344,6 +353,13 @@ const DepensesModule: React.FC<DepensesModuleProps> = ({ user: _user }) => {
           <p className="text-gray-600 mt-2">Gérez vos dépenses, charges et versements</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
+          <button
+            onClick={() => setShowPersonnelPayroll(true)}
+            className="bg-slate-800 text-white px-6 py-3 rounded-lg hover:bg-slate-900 transition-colors flex items-center justify-center space-x-2 shadow-sm"
+          >
+            <UserRound className="h-5 w-5" />
+            <span>Personnel et paie</span>
+          </button>
           <button
             onClick={() => setShowVersementForm(true)}
             className="bg-emerald-600 text-white px-6 py-3 rounded-lg hover:bg-emerald-700 transition-colors flex items-center justify-center space-x-2 shadow-sm"

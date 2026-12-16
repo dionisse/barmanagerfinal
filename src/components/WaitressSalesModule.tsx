@@ -10,6 +10,7 @@ import {
   getWaitressClosings, getWaitresses, recordQuickReturn, recordQuickSale, saveSalaryAdvance,
   saveWaitress, saveWaitressClosing
 } from '../utils/dataService';
+import QuickVersementAction from './QuickVersementAction';
 
 type Tab = 'sorties' | 'retours' | 'cloture' | 'serveuses' | 'avances';
 const TABS: { id: Tab; label: string }[] = [
@@ -367,6 +368,7 @@ const WaitressSalesModule: React.FC<{ user: User }> = ({ user }) => {
           <p className="mt-2 max-w-3xl text-sm text-espresso-600">Les sorties diminuent le stock du bar dès la remise. Les retours revendables le réaugmentent; les ventes nettes sont calculées à la clôture.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <QuickVersementAction user={user} variant="espresso" />
           <div className="rounded-xl border border-espresso-900/10 bg-white px-4 py-2"><span className="block text-[10px] font-semibold uppercase tracking-wide text-espresso-500">Net du jour</span><strong className="text-sm text-espresso-900">{money(todaysNet)}</strong></div>
           <button className={secondaryClass} onClick={() => { setLoading(true); refresh().finally(() => setLoading(false)); }} disabled={busy}><RefreshCw className="h-4 w-4"/>Actualiser</button>
         </div>

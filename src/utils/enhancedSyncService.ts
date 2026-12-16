@@ -518,7 +518,8 @@ export class EnhancedSyncService {
     if (!data) return 0;
     const keys = ['products', 'sales', 'purchases', 'multiPurchases', 'packaging',
                   'packagingPurchases', 'expenses', 'inventoryRecords', 'userLots', 'licenses', 'users',
-                  'waitresses', 'quickSales', 'quickReturns', 'waitressClosings', 'salaryAdvances'];
+                  'waitresses', 'quickSales', 'quickReturns', 'waitressClosings', 'salaryAdvances',
+                  'employees', 'employeePayrollEntries'];
     let total = 0;
     for (const key of keys) {
       if (Array.isArray(data[key])) total += data[key].length;
@@ -532,7 +533,8 @@ export class EnhancedSyncService {
     // Pour chaque clé de données, garder celle qui a le plus d'éléments
     const keys = ['products', 'sales', 'purchases', 'multiPurchases', 'packaging',
                   'packagingPurchases', 'expenses', 'inventoryRecords', 'userLots', 'licenses', 'users',
-                  'waitresses', 'quickSales', 'quickReturns', 'waitressClosings', 'salaryAdvances'];
+                  'waitresses', 'quickSales', 'quickReturns', 'waitressClosings', 'salaryAdvances',
+                  'employees', 'employeePayrollEntries'];
 
     for (const key of keys) {
       const localArray = Array.isArray(localData[key]) ? localData[key] : [];

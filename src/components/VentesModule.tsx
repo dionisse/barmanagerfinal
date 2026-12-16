@@ -5,6 +5,7 @@ import { getSales, getProducts, addSale, updateProduct, updateSale, deleteSale, 
 import { generateModernSaleInvoice } from '../utils/pdfService';
 import { emecefService } from '../utils/emecefService';
 import { getSettings } from '../utils/dataService';
+import QuickVersementAction from './QuickVersementAction';
 
 interface VentesModuleProps {
   user: User;
@@ -805,24 +806,27 @@ const VentesModule: React.FC<VentesModuleProps> = ({ user }) => {
           <h1 className="text-3xl font-bold text-gray-900">Point de Vente</h1>
           <p className="text-gray-600 mt-2">Gestion des ventes et facturation</p>
         </div>
-        <button
-          onClick={() => {
-            if (activeTab === 'pos') {
-              setShowForm(!showForm);
-            } else {
-              setShowStockCalcForm(!showStockCalcForm);
-            }
-          }}
-          className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors flex items-center space-x-2"
-        >
-          <Plus className="h-5 w-5" />
-          <span>
-            {activeTab === 'pos'
-              ? (showForm ? 'Masquer POS' : 'Ouvrir POS')
-              : (showStockCalcForm ? 'Masquer Formulaire' : 'Nouveau Calcul')
-            }
-          </span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <QuickVersementAction user={user} variant="green" />
+          <button
+            onClick={() => {
+              if (activeTab === 'pos') {
+                setShowForm(!showForm);
+              } else {
+                setShowStockCalcForm(!showStockCalcForm);
+              }
+            }}
+            className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors flex items-center space-x-2"
+          >
+            <Plus className="h-5 w-5" />
+            <span>
+              {activeTab === 'pos'
+                ? (showForm ? 'Masquer POS' : 'Ouvrir POS')
+                : (showStockCalcForm ? 'Masquer Formulaire' : 'Nouveau Calcul')
+              }
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="mb-6 border-b border-gray-200">

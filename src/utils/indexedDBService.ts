@@ -1,5 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase, StoreNames, StoreValue } from 'idb';
-import { QuickReturn, QuickSale } from '../types';
+import { Employee, EmployeePayrollEntry, QuickReturn, QuickSale } from '../types';
 
 interface GobexDB extends DBSchema {
   products: {
@@ -96,11 +96,13 @@ interface GobexDB extends DBSchema {
   quick_returns: { key: string; value: any; indexes: { 'by-id': string } };
   waitress_closings: { key: string; value: any; indexes: { 'by-id': string } };
   salary_advances: { key: string; value: any; indexes: { 'by-id': string } };
+  employees: { key: string; value: Employee; indexes: { 'by-id': string } };
+  employee_payroll_entries: { key: string; value: EmployeePayrollEntry; indexes: { 'by-id': string } };
 }
 
 export class IndexedDBService {
   private baseDbName = 'gobex-db';
-  private dbVersion = 7;
+  private dbVersion = 8;
   private db: IDBPDatabase<GobexDB> | null = null;
   private debugMode = true;
   private currentUserLotId: string | null = null;
@@ -255,6 +257,16 @@ export class IndexedDBService {
           if (oldVersion < 7) {
             const stores = ['waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances'] as const;
             for (const storeName of stores) {
+              if (!db.objectStoreNames.contains(storeName)) {
+                const store = db.createObjectStore(storeName, { keyPath: 'id' });
+                store.createIndex('by-id', 'id');
+              }
+            }
+          }
+
+          // Version 8 - Annuaire du personnel et écritures de paie.
+          if (oldVersion < 8) {
+            for (const storeName of ['employees', 'employee_payroll_entries'] as const) {
               if (!db.objectStoreNames.contains(storeName)) {
                 const store = db.createObjectStore(storeName, { keyPath: 'id' });
                 store.createIndex('by-id', 'id');
@@ -625,6 +637,8 @@ export class IndexedDBService {
       data.quickReturns = await this.getAllData('quick_returns');
       data.waitressClosings = await this.getAllData('waitress_closings');
       data.salaryAdvances = await this.getAllData('salary_advances');
+      data.employees = await this.getAllData('employees');
+      data.employeePayrollEntries = await this.getAllData('employee_payroll_entries');
 
       // Récupérer les paramètres
       const settings = await this.getDataById<{ value?: unknown; key: string }>('settings', 'app_settings');
@@ -782,7 +796,9 @@ export class IndexedDBService {
         ['quickSales', 'quick_sales'],
         ['quickReturns', 'quick_returns'],
         ['waitressClosings', 'waitress_closings'],
-        ['salaryAdvances', 'salary_advances']
+        ['salaryAdvances', 'salary_advances'],
+        ['employees', 'employees'],
+        ['employeePayrollEntries', 'employee_payroll_entries']
       ] as const;
       for (const [payloadKey, storeName] of operationalStores) {
         const items = data[payloadKey];
@@ -835,7 +851,8 @@ export class IndexedDBService {
         'products', 'sales', 'purchases', 'multi_purchases',
         'packaging', 'packaging_purchases', 'expenses',
         'inventory_records', 'user_lots', 'licenses', 'users', 'versements',
-        'waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances'
+        'waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances',
+        'employees', 'employee_payroll_entries'
       ];
       
       for (const store of stores) {
@@ -883,7 +900,8 @@ export class IndexedDBService {
         'products', 'sales', 'purchases', 'multi_purchases',
         'packaging', 'packaging_purchases', 'expenses',
         'inventory_records', 'user_lots', 'licenses', 'users', 'versements',
-        'waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances'
+        'waitresses', 'quick_sales', 'quick_returns', 'waitress_closings', 'salary_advances',
+        'employees', 'employee_payroll_entries'
       ];
       
       const stats: { stores: { name: string; count: number }[]; totalItems: number } = {

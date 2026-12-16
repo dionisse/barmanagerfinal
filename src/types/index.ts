@@ -319,6 +319,35 @@ export interface SalaryAdvance {
   deductions: SalaryAdvanceDeduction[];
 }
 
+/** Staff member used for simple employee and payroll tracking. */
+export interface Employee {
+  id: string;
+  firstName: string;
+  lastName: string;
+  position: string;
+  idNumber?: string;
+  contractStart: string;
+  contractEnd?: string;
+  monthlySalary: number;
+  active: boolean;
+  waitressId?: string;
+  createdAt: string;
+}
+
+/** Validated employee adjustment allocated to a payroll period. */
+export interface EmployeePayrollEntry {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  kind: 'advance' | 'debt' | 'shortage' | 'sanction' | 'bonus';
+  date: string;
+  payrollPeriod: string;
+  amount: number;
+  description: string;
+  createdBy: string;
+  validated: true;
+}
+
 export interface Packaging {
   id: string;
   nom: string;
