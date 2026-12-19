@@ -17,6 +17,18 @@ import { createTrialLicense } from './trialService';
 const VERIFICATION_KEY_PREFIX = 'ahandjo_verif_';
 const PENDING_REG_KEY = 'ahandjo_pending_registration';
 
+function formatLotRegistrationError(error: any): string {
+  const message = error?.message || 'Erreur inconnue';
+  const code = error?.code || '';
+  if (code === '42501' || /row-level security policy/i.test(message)) {
+    return 'L’inscription est bloquée par une règle de sécurité Supabase. L’administrateur doit appliquer la migration 20261213090000_fix_user_lots_public_signup_rls.sql, puis réessayer.';
+  }
+  if (/column|schema cache|could not find/i.test(message)) {
+    return `Le schéma Supabase de l’inscription n’est pas à jour (${message}). L’administrateur doit vérifier les colonnes via FIX_MISSING_COLUMNS.sql.`;
+  }
+  return `Erreur création compte: ${message}`;
+}
+
 export interface RegistrationResult {
   success: boolean;
   message?: string;
@@ -241,7 +253,12 @@ export async function registerNewClient(data: RegistrationData, verificationId?:
     const hashedPassword = await hashPassword(data.password);
 
     // UUID pour compatibilité ancien schéma (id UUID)
-    const generatedId = (typeof crypto !== 'undefined' && (crypto as any).randomUUID) ? (crypto as any).randomUUID() : `UL-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const generatedId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+          const random = Math.floor(Math.random() * 16);
+          return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+        });
     const now = new Date();
     const trialEndsAt = new Date(now);
     trialEndsAt.setDate(trialEndsAt.getDate() + 7);
@@ -324,11 +341,11 @@ export async function registerNewClient(data: RegistrationData, verificationId?:
               lotOk = true;
               console.log('✅ user_lots auto-id OK');
             } catch (err3: any) {
-              return { success: false, message: `Erreur création compte: ${err3.message}. SOLUTION: Exécutez le fichier FIX_MISSING_COLUMNS.sql dans Supabase > SQL Editor` };
+              return { success: false, message: formatLotRegistrationError(err3) };
             }
           }
         } else {
-          return { success: false, message: `Erreur création compte: ${msg}` };
+          return { success: false, message: formatLotRegistrationError(err) };
         }
       }
 

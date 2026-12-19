@@ -94,10 +94,23 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 5. RLS permissif pour anon (nécessaire pour inscription directe sans auth)
+-- 5. Autoriser uniquement la création publique d'un nouveau lot, sans ouvrir UPDATE/DELETE.
+-- L'inscription utilise des UUID; ne pas imposer l'ancien préfixe UL-.
 ALTER TABLE user_lots ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "allow_all_user_lots" ON user_lots;
-CREATE POLICY "allow_all_user_lots" ON user_lots FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anonymous insert to user_lots" ON user_lots;
+DROP POLICY IF EXISTS "Allow anon to insert user lots" ON user_lots;
+DROP POLICY IF EXISTS "Allow insert user lots" ON user_lots;
+DROP POLICY IF EXISTS "allow_public_user_lot_signup" ON user_lots;
+CREATE POLICY "allow_public_user_lot_signup"
+  ON user_lots FOR INSERT TO anon
+  WITH CHECK (
+    NULLIF(BTRIM(id::text), '') IS NOT NULL
+    AND NULLIF(BTRIM(gestionnaire_username), '') IS NOT NULL
+    AND NULLIF(BTRIM(gestionnaire_password), '') IS NOT NULL
+    AND NULLIF(BTRIM(employe_username), '') IS NOT NULL
+    AND NULLIF(BTRIM(employe_password), '') IS NOT NULL
+  );
 
 ALTER TABLE licenses ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "allow_all_licenses" ON licenses;

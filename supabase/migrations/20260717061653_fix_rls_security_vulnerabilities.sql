@@ -159,9 +159,11 @@ CREATE POLICY "Allow insert user lots"
   FOR INSERT
   TO anon, authenticated
   WITH CHECK (
-    id LIKE 'UL-%'
-    AND gestionnaire_username IS NOT NULL
-    AND employe_username IS NOT NULL
+    NULLIF(BTRIM(id::text), '') IS NOT NULL
+    AND NULLIF(BTRIM(gestionnaire_username), '') IS NOT NULL
+    AND NULLIF(BTRIM(gestionnaire_password), '') IS NOT NULL
+    AND NULLIF(BTRIM(employe_username), '') IS NOT NULL
+    AND NULLIF(BTRIM(employe_password), '') IS NOT NULL
   );
 
 DROP POLICY IF EXISTS "Owner can delete user lots" ON user_lots;
