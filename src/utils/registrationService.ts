@@ -252,13 +252,11 @@ export async function registerNewClient(data: RegistrationData, verificationId?:
 
     const hashedPassword = await hashPassword(data.password);
 
-    // UUID pour compatibilité ancien schéma (id UUID)
-    const generatedId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
-      ? crypto.randomUUID()
-      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
-          const random = Math.floor(Math.random() * 16);
-          return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-        });
+    // Le RLS public de user_lots exige le préfixe UL- (la colonne id est text).
+    // Garder cet identifiant cohérent avec la règle d'inscription et les lots créés par l'administrateur.
+    const generatedId = `UL-${Date.now()}-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8).toUpperCase()
+      : Math.random().toString(36).slice(2, 10).toUpperCase()}`;
     const now = new Date();
     const trialEndsAt = new Date(now);
     trialEndsAt.setDate(trialEndsAt.getDate() + 7);
