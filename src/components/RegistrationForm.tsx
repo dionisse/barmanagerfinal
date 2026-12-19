@@ -13,7 +13,7 @@ import { getWhatsappLink } from '../utils/whatsappService';
 interface RegistrationFormProps {
   onBackToHome?: () => void;
   onBackToLogin?: () => void;
-  onRegistered?: (username: string) => void;
+  onRegistered?: (username: string, password: string) => void | Promise<void>;
 }
 
 const RegistrationForm: React.FC<RegistrationFormProps> = ({ onBackToHome, onBackToLogin, onRegistered }) => {
@@ -112,9 +112,7 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onBackToHome, onBac
       const result = await registerNewClient(formData);
       if (result.success) {
         setSuccess(result.message || `Bienvenue ! Votre bar "${formData.barName}" est créé. 7 jours d'essai gratuit.`);
-        setTimeout(() => {
-          onRegistered?.(formData.username);
-        }, 1500);
+        await onRegistered?.(formData.username, formData.password);
       } else {
         setErrors({ general: result.message || 'Erreur lors de la création du compte' });
       }

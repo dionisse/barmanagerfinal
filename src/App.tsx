@@ -30,6 +30,7 @@ import {
   stopLicenseNotificationWatcher
 } from './utils/licenseNotificationService';
 import { computeTrialStatus } from './utils/trialService';
+import { simpleAuth } from './utils/simpleAuthService';
 
 type AuthView = 'landing' | 'login' | 'register' | 'reset';
 
@@ -310,18 +311,22 @@ function App() {
     setAuthView('landing');
   };
 
-  const handleRegistered = async (username: string) => {
-    // Après inscription, auto-login
+  const handleRegistered = async (username: string, password: string) => {
+    // Connexion automatique après création du compte et activation de l'essai de 7 jours.
     try {
-      // On tente de logger avec le username créé (le password est connu seulement du form, on ne peut pas auto-login sans le demander)
-      // Donc on redirige vers login avec message
+      const result = await simpleAuth.login(username, password);
+      if (result.success && result.user) {
+        await handleLogin(result.user);
+        return;
+      }
+
+      // Le compte reste créé : en cas de latence ou de synchronisation, proposer la connexion manuelle.
       setAuthView('login');
-      // Petit toast
-      setTimeout(() => {
-        alert(`✅ Inscription réussie ! Votre identifiant : ${username}\nVous pouvez maintenant vous connecter. 7 jours d'essai gratuit activés.`);
-      }, 300);
-    } catch (e) {
+      alert(`Inscription réussie pour ${username}. Votre essai gratuit de 7 jours est activé. Connectez-vous avec vos identifiants pour commencer.`);
+    } catch (error) {
+      console.error('Connexion automatique après inscription impossible:', error);
       setAuthView('login');
+      alert(`Inscription réussie pour ${username}. Votre essai gratuit de 7 jours est activé. Connectez-vous avec vos identifiants pour commencer.`);
     }
   };
 
