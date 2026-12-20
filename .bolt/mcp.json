@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "jiro_mcp": {
+      "enabled": true
+    }
+  }
+}
